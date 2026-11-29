@@ -1,0 +1,87 @@
+# Checklist tự kiểm và bài học
+
+Đi qua checklist của bước trước khi giao. Mục "Rút từ lần làm thật" ghi điều đã gặp thật (kèm ngày, lần làm). Các mục khác là kinh nghiệm chung về JMeter, **chưa** kiểm chứng trên hệ thống đang test, trừ chỗ ghi "đã chạy thử".
+
+## Checklist theo bước
+
+### `workload`
+
+- [ ] Mỗi request có nhóm endpoint; workflow phủ đủ các nhóm dự án yêu cầu; có câu giải thích mỗi bước phủ nhóm nào.
+- [ ] Mỗi đặc điểm hệ thống có nguồn (file:dòng hoặc mục đặc tả), không suy đoán.
+- [ ] Có hệ quả của khóa tài khoản cho thiết kế (tài khoản mỗi thread, không sai mật khẩu trong vòng lặp) và cách reset.
+- [ ] Tham số mỗi kịch bản có lý do; ramp-up của Load đủ dài để không thành spike; spike có ramp-up rất ngắn; stress vượt tải của load.
+- [ ] Think-time có giá trị và chỗ đặt; tính RPS ước tính từ thread, thời gian phản hồi và think-time.
+- [ ] Ước lượng số mẫu và cỡ `.jtl` của từng kịch bản, so với giới hạn nộp bài.
+- [ ] Ngưỡng có căn cứ; ngưỡng tự đề xuất có câu hỏi mở.
+- [ ] Listener của các plan khác loại nhau.
+- [ ] Ghi rủi ro chạy chung máy và dữ liệu tích lũy trong lúc chạy.
+
+### `data`
+
+- [ ] Số dòng đủ cho kịch bản lớn nhất, hoặc `recycle` có chủ đích và không làm hỏng dữ liệu duy nhất.
+- [ ] Dòng tiêu đề khớp `variableNames` / `ignoreFirstLine`.
+- [ ] Giá trị duy nhất không trùng giữa các thread và giữa các lần chạy (nếu dữ liệu không reset).
+- [ ] Không dữ liệu của người thật, môi trường thật.
+- [ ] Giá trị hợp lệ theo đặc tả (id có thật sau khi seed, định dạng email, độ dài).
+
+### `plan`
+
+- [ ] `check_jmx.py check` không ERROR; WARN còn lại có giải thích.
+- [ ] Tên file và `testname` của TestPlan đúng quy ước, ngày lấy từ shell.
+- [ ] Mỗi request có assertion theo đặc tả; request ghi dữ liệu kiểm dữ liệu trả về.
+- [ ] Extractor có giá trị mặc định dễ nhận ra; request phụ thuộc có `startnextloop` hoặc assertion bắt giá trị mặc định.
+- [ ] Think-time đặt đúng chỗ (không nghỉ trước mọi request ngoài ý muốn).
+- [ ] Biến CSV và token cùng một tài khoản trong mọi vòng.
+- [ ] Nhiều thread group chạy song song thì `serialize_threadgroups` = `false`.
+- [ ] Label không chứa giá trị biến.
+- [ ] Plan kịch bản sau giữ nguyên workflow và sửa đã review của plan trước.
+
+### `review`
+
+- [ ] Bản AI đã commit trước khi sửa.
+- [ ] Chạy thử ghi ra thư mục tạm, không vào `<results>`.
+- [ ] Mỗi thay đổi có dòng trong bảng, có ai phát hiện và bằng chứng.
+- [ ] Lỗi do hệ thống sai đặc tả được giữ và chuyển sang `bugs`, không nới assertion.
+
+### `run`
+
+- [ ] Checklist trước khi chạy đã được sinh viên xác nhận, bước reset đã ghi.
+- [ ] Số liệu trong `03_results.md` dán từ script, có lệnh; đối chiếu `statistics.json` khớp.
+- [ ] Nhận xét chỉ dựa trên số đã in; nguyên nhân chưa có bằng chứng ghi là giả thuyết.
+- [ ] Ngưỡng endurance có số, khoảng thời gian, lệnh tính.
+
+### `analyze`
+
+- [ ] Không đọc nguồn bị cấm ở bước này.
+- [ ] Mỗi con số có nguồn và cách tính.
+
+### `verify`
+
+- [ ] Mọi con số của bản AI có mã `S-nn` và kết luận.
+- [ ] Số sai có giá trị đúng, lệnh tính, vì sao AI sai.
+- [ ] Mỗi đề xuất tối ưu có kết luận và căn cứ kiểm được.
+
+### `bugs`
+
+- [ ] Đã tìm issue cũ trước khi đề xuất tạo mới.
+- [ ] Nội dung có tên plan, số thread, tên `.jtl`, số liệu.
+- [ ] Không đăng khi chưa được cho phép.
+
+## Lỗi JMeter hay gặp
+
+- Timer ở cấp thread group chạy trước **mọi** request trong phạm vi (quy tắc phạm vi của timer trong JMeter; chưa chạy thử riêng; xem `jmeter-patterns.md` mục 7).
+- `-o` trỏ vào thư mục đã có file: JMeter không tạo HTML report.
+- CSV có dòng tiêu đề mà ghi `variableNames` và không bật `ignoreFirstLine`: Dòng tiêu đề thành một lượt dữ liệu.
+- Extractor không tìm thấy: Biến giữ giá trị mặc định hoặc giá trị của vòng trước, request sau vẫn chạy và có thể "qua" nếu assertion yếu.
+- Duration Assertion làm request chậm thành lỗi: Error % tăng mà không có lỗi chức năng nào.
+- Khi stress trên Windows, lỗi `Non HTTP response code: java.net.BindException` hoặc `SocketException` có thể do hết cổng tạm phía máy chạy JMeter chứ không phải do hệ thống: Xem `use_keepalive`, tách lỗi phía client khỏi lỗi phía server khi phân tích (chưa gặp thật).
+- View Results Tree bật trong lúc chạy tải làm JMeter tốn RAM và chậm, kết quả lệch.
+
+## Rút từ lần làm thật
+
+- 29/11/2026, khi viết skill (plan thử trên EShop backend `localhost:3000`, JMeter 5.6.3):
+  - Các đoạn XML ở `jmeter-patterns.md` chạy được: setUp Thread Group, CSV Data Set đọc tên biến từ dòng đầu, POST JSON thô, JSON Extractor lấy token, Header Manager gửi Bearer, Response Assertion, JSON Assertion, Duration Assertion, Uniform Random Timer, Flow Control Action, Transaction Controller, Summary Report, scheduler có `delay`, thuộc tính `__P` ghi đè bằng `-J`.
+  - `serialize_threadgroups` = `true` làm nhóm spike chờ nhóm nền chạy xong (spike lệch 10 giây so với thiết kế). Đổi `false` thì spike đúng giây thứ 4.
+  - CSV đọc dòng mới ở mỗi vòng lặp; request trong Once Only Controller chỉ chạy ở vòng 1.
+  - HTML report không cộng dòng mẫu cha của Transaction Controller vào Total. `summarize_jtl.py` (percentile cách "weibull" của numpy) khớp `statistics.json` ở mọi label và Total.
+  - JMeter mất khoảng 10 giây từ lúc gọi lệnh tới mẫu đầu tiên; `monitor_process.py --duration 12` bật cùng lúc đã dừng trước khi test chạy.
