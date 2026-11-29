@@ -22,7 +22,9 @@ Repo: https://github.com/angquoc/software-testing-2026-HW05
 | `bugs/` | Bug report, liên kết tới GitHub Issues của nhóm, ảnh trang Issues |
 | `analysis/` | Task 2: Bản AI phân tích `.jtl` nguyên văn (`ai_raw/`), các chỗ AI đọc sai và giá trị đúng, đề xuất tối ưu feasible hay hallucinated |
 | `ci-proposal/` | Task 3: Mô hình Continuous Performance Testing, flow chart |
-| `skills/` | Agent Skill |
+| `skills/` | Agent Skill `performance-testing` |
+| `demo/` | Kết quả dùng Agent Skill trong video demo (nhóm auth-heavy của W3) |
+| `WORKFLOW.md` | Quy trình làm bài: Nguồn được đọc, thư mục, môi trường, cách reset, commit |
 | `forms/` | [AI-02] Audit Report, [AI-03] Disclosure, [AI-05] Privacy Checklist |
 | `tools/` | Script hỗ trợ (xuất prompt log, xuất PDF, đóng gói) |
 | `git_log.txt` | Git commit log (chỉ có trong file nộp) |
