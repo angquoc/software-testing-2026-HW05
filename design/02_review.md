@@ -175,6 +175,7 @@ Trạng thái: Sinh viên đã chốt (01/12/2026): Giữ nguyên plan như bả
 | Lần | Tham số | Kết quả |
 |---|---|---|
 | 1 | `-Jstep_threads=2 -Jstep_rampup=2 -Jstep_len=10 -Jrecovery_threads=2 -Jrecovery_rampup=2 -Jrecovery_gap=5 -Jrecovery_duration=10` | 150 request, 0 lỗi, 64,8 giây; `jmeter.log` không có ERROR, WARN hay Exception |
+| Kiểm heap (2026-12-01 01:01) | Lệnh đề xuất ở bảng Quyết định, thêm `JVM_ARGS="-Xlog:gc:file=_try/stress/heap_gc.log"`; backend vừa bật lại | 8.263 request trong 25 giây, đã khởi động đủ 2.000 thread của 5 bậc (`Thread started` trong `heap.log`) nhưng cùng lúc chạy tối đa 1.532 thread (cột `allThreads`): Mỗi nhóm bắt đầu chậm hơn nhóm trước khoảng 0,5 giây nên các bậc 3 giây không chồng hết lên nhau. Không có `OutOfMemoryError` trong `heap.log`; log GC: 20 lần dọn rác (`GC(0)` tới `GC(19)`), heap cao nhất 623 MB trước khi dọn trên giới hạn 1.024 MB. 77 lỗi, đều ở `POST /api/register`, đều là `Non HTTP response code: org.apache.http.conn.HttpHostConnectException` ("Connection refused"), đều thuộc `Stress step 1` và trong 0,88 giây đầu, khi 400 thread mở kết nối gần như cùng lúc (`step_rampup=1`); sau đó 0 lỗi. CPU của `node.exe` cao nhất 79,9% một lõi (`monitor_process.py`, đo mỗi 2 giây) |
 
 Thời điểm theo thread group (giây tính từ mẫu đầu tiên, đọc từ `_try/stress/try1.jtl`):
 
@@ -196,13 +197,14 @@ Giả định của bản AI sau chạy thử:
 | GĐ-03: `__jexl3` lồng `__P` trong `delay`, `duration` tính đúng | Đúng | Bảng thời điểm ở trên: Mẫu đầu đúng `delay`, mọi bậc dừng trước giây 50, Recovery từ 54,9 tới 64,8 |
 | GĐ-04: Khối TX chạy như ở plan Load | Đúng | 0 lỗi ở cả 8 label; 12 dòng TX, 0 lỗi |
 | GĐ-05: CSV dùng chung cho 6 nhóm, email không lặp | Đúng | DB sau chạy thử: 24 tài khoản `w3u000001` tới `w3u000024`, 24 email khác nhau, bằng số lần `POST /api/register` |
-| GĐ-06: 1000 thread nằm trong heap 1 GB | Chưa kiểm | Chạy thử chỉ có tối đa 10 thread; kiểm ở lần chạy chính thức (`jmeter.log`, `OutOfMemoryError`) |
+| GĐ-06: 1000 thread nằm trong heap 1 GB | Đúng, kiểm tới 1.532 thread chạy cùng lúc (2.000 thread đã tạo) | Lần kiểm heap: Heap cao nhất 623 MB trên 1.024 MB, không có `OutOfMemoryError`. Lần chính thức mỗi bậc 120 giây nên sẽ có đủ 2.000 thread cùng lúc; xem lại `jmeter.log` sau khi chạy |
 
 ### Ghi chú cho bước `run` và phân tích
 
 - Thread của các bậc dừng sớm hơn mốc `duration` vài giây (bậc 1: Mẫu cuối kết thúc ở 48,6 so với 50): Hết thời gian trong lúc đang nghỉ think-time thì thread dừng luôn. Ở lần chính thức, các khoảng 30 giây cuối của bậc 5 có thể ít mẫu hơn các khoảng trước.
 - Số dòng TX (12) bằng một nửa số lần đăng ký (24) vì mỗi bậc chạy thử chỉ 10 giây, ngắn hơn một vòng (khoảng 18 giây). Ở lần chính thức, mỗi thread chỉ mất một vòng dở dang khi hết `duration`.
 - Cột `threadName` có tiền tố `Stress step 1` tới `Stress step 5`, `Recovery`: Dùng để tách mẫu theo bậc khi tìm điểm gãy.
+- Lỗi "Connection refused" ở lần kiểm heap là lỗi kết nối, không có response từ backend. Chỉ xảy ra khi 400 thread mở kết nối trong khoảng 1 giây; lần chính thức ramp-up 30 giây (khoảng 13 thread mỗi giây) nên không chắc gặp lại. Giả thuyết: Hàng đợi kết nối đang chờ của backend bị đầy; chưa có bằng chứng. Spike dồn 500 thread trong 10 giây (50 thread mỗi giây), nên cần để ý loại lỗi này khi phân tích Spike.
 
 ### Thay đổi so với bản AI
 
