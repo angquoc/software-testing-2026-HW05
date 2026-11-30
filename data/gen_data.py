@@ -1,7 +1,7 @@
 """Sinh dữ liệu CSV cho workflow W3 (khách mới đăng ký rồi mua).
 
 Chạy từ thư mục gốc dự án:  python -I data/gen_data.py
-Ghi ra cùng thư mục với script: users.csv, users_recovery.csv, products.csv (UTF-8 không BOM, xuống dòng LF).
+Ghi ra cùng thư mục với script: users.csv, users_recovery.csv, users_spike.csv, products.csv (UTF-8 không BOM, xuống dòng LF).
 Seed cố định nên chạy lại ra đúng các file như cũ.
 """
 import csv
@@ -15,6 +15,7 @@ SEED = 23120061
 BASE_USER_ROWS = 50_000     # Số dòng của bản đầu; lần Load chính thức chạy trên đúng các dòng này
 USER_ROWS = 200_000         # Stress: Khi backend từ chối kết nối, mỗi giây có thể dùng hết khoảng 1.500 dòng (02_review.md mục Stress)
 RECOVERY_ROWS = 20_000      # users_recovery.csv riêng cho nhóm Recovery của plan Stress
+SPIKE_ROWS = 150_000        # users_spike.csv cho nhóm đỉnh của plan Spike: 1.950 thread x 70 giây toàn lỗi kết nối dùng khoảng 100.000 dòng
 PRODUCT_ROWS = 100
 PRODUCT_WEIGHTS = {1: 35, 2: 25, 3: 15, 4: 15, 5: 10}   # % trên 100 dòng; id 1 đến 5 có sẵn sau seed
 SPECIAL = "@$!%*?&"         # FR-01: Ký tự đặc biệt được phép
@@ -83,18 +84,21 @@ def main():
     p = products(rng)
     u += users(rng, BASE_USER_ROWS + 1, USER_ROWS, "w3u")
     ur = users(rng, 1, RECOVERY_ROWS, "w3r")
+    us = users(rng, 1, SPIKE_ROWS, "w3s")
 
-    assert len({r[1] for r in u + ur}) == len(u) + len(ur), "email trùng"
-    assert all(PASSWORD_RE.match(r[2]) for r in u + ur), "mật khẩu không đạt FR-01"
+    assert len({r[1] for r in u + ur + us}) == len(u) + len(ur) + len(us), "email trùng"
+    assert all(PASSWORD_RE.match(r[2]) for r in u + ur + us), "mật khẩu không đạt FR-01"
     assert all(r[0] != r[1] for r in p), "view_id trùng buy_id"
     assert all(1 <= r[0] <= 5 and 1 <= r[1] <= 5 for r in p), "id ngoài 1..5"
 
     header = ["name", "email", "password", "shipping_address"]
     write(out / "users.csv", header, u)
     write(out / "users_recovery.csv", header, ur)
+    write(out / "users_spike.csv", header, us)
     write(out / "products.csv", ["view_id", "buy_id", "quantity"], p)
 
-    print(f"users.csv: {len(u)} dòng; users_recovery.csv: {len(ur)} dòng; email duy nhất, mật khẩu đạt FR-01")
+    print(f"users.csv: {len(u)} dòng; users_recovery.csv: {len(ur)} dòng; users_spike.csv: {len(us)} dòng; "
+          "email duy nhất, mật khẩu đạt FR-01")
     print(f"products.csv: {len(p)} dòng, view_id khác buy_id")
     print("  view_id:", dict(sorted(Counter(r[0] for r in p).items())))
     print("  buy_id:", dict(sorted(Counter(r[1] for r in p).items())))
