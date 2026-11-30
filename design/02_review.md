@@ -228,3 +228,57 @@ Chạy thử 1 và lần kiểm heap không cho thấy lỗi nào; lỗi chỉ l
 |---|---|---|---|---|---|
 | ★ CSV Data Set của plan Stress | `users.csv` ở cấp Test Plan, dùng chung cho 5 bậc và Recovery → `users.csv` đặt trong từng thread group của 5 bậc (vẫn `shareMode.all`, chung một con trỏ); Recovery đọc `users_recovery.csv` riêng | Sai | Dữ liệu / CSV | Giới hạn model: AI giữ cách đặt CSV của plan Load (một thread group) mà không xét Recovery chạy sau cùng và dùng cùng file: Hết file ở các bậc thì Recovery không còn dòng. Chạy thử 1 và lần kiểm heap quá ngắn để hết file nên bước `review` cũng không thấy | SV phát hiện sau lần chạy chính thức 01:39 (Recovery 0 dòng). AI kiểm lại: `jmeter.log` báo "End of file:../data/users.csv" lúc 01:49:38, `.jtl` không có dòng `Recovery`. Sau sửa, chạy thử 2: Recovery 321 dòng, 100 email `w3r...` |
 | ★ `data/users.csv`, `data/gen_data.py` | `users.csv` 50.000 → 200.000 dòng (50.000 dòng đầu và `products.csv` giữ nguyên MD5, nên lần Load chính thức vẫn tái lập được); thêm `users_recovery.csv` 20.000 dòng, email `w3r000001` tới `w3r020000` | Thiếu | Dữ liệu / CSV | Giới hạn model: AI tính số dòng theo tốc độ khi không có lỗi (khoảng 38.500 vòng ở `step_threads=400`). Không tính rằng khi backend từ chối kết nối, request lỗi bỏ cả phần còn lại của vòng và think-time nên thread quay vòng rất nhanh. Lần kiểm heap đã thấy "Connection refused" nhưng AI không nối lỗi này với số dòng CSV | SV phát hiện sau lần chạy chính thức 01:39. Căn cứ: `.jtl` giây 570 tới 580 có 14.978 lần đăng ký, 14.027 lỗi (khoảng 1.500 dòng mỗi giây); tới giây 570 mới dùng khoảng 30.700 dòng. 200.000 dòng đủ cho khoảng 110 giây toàn lỗi ở tốc độ đó, ngoài phần dùng khi không lỗi |
+
+## Spike
+
+Trạng thái: Sinh viên đã chốt (01/12/2026): Giữ nguyên plan như bản AI, không sửa.
+
+- Bản AI: `design/ai_raw/plan_spike.md` (2026-12-01 02:55), commit `1f18cb9`; dữ liệu `users_spike.csv` commit `0b92399`
+- Plan: `test-plans/23120061_Spike_20261201.jmx`
+- Cập nhật: 2026-12-01 03:01
+- Chạy thử: AI chạy theo yêu cầu của SV, non-GUI từ thư mục gốc dự án, ghi vào `_try/spike/`. Trước khi chạy, AI tắt backend còn chạy từ lần Stress chính thức (PID 20916, bật lúc 02:14:46) và bật lại backend mới (DB seed lại)
+- Kiểm tĩnh: `check_jmx.py check` cả 3 plan cho 0 ERROR, 0 WARN; listener không trùng loại (Aggregate Report, View Results Tree, Response Time Graph)
+
+### Quyết định đã chốt
+
+| Mã | Chọn | Nội dung |
+|---|---|---|
+| Hỏi trước khi viết, câu 1 | c | Nhóm đỉnh 1950 thread (tổng 2000 ở đỉnh), vượt điểm gãy 1600 thread của Stress, là mặc định của `spike_threads` |
+| Hỏi trước khi viết, câu 2 | a | Nhóm nền đọc `users.csv`, nhóm đỉnh đọc `users_spike.csv` (150.000 dòng, email `w3s...`); mỗi CSV đặt trong thread group của nó |
+| Hỏi trước khi viết, câu 3 | Mang hết | Sinh từ plan Stress đã review: Test Fragment, Module Controller, JSR223 Assertion, kiểm `name` |
+
+### Lần chạy thử
+
+| Lần | Tham số | Kết quả |
+|---|---|---|
+| 1 | `-Jbase_threads=2 -Jbase_rampup=2 -Jbase_duration=40 -Jspike_threads=4 -Jspike_rampup=1 -Jspike_duration=10 -Jspike_at=15` | 58 request, 0 lỗi; `try1.log` không có ERROR, Exception hay "End of file" |
+
+Thời điểm theo thread group (giây tính từ mẫu đầu tiên, đọc từ `_try/spike/try1.jtl`):
+
+| Thread group | Thiết kế (`delay` đến hết `duration`) | Mẫu đầu | Mẫu cuối kết thúc | Số mẫu (gồm dòng TX) | Dòng TX |
+|---|---|---|---|---|---|
+| Spike base | 0 đến 40 | 0,0 | 38,4 | 43 | 4 |
+| Spike peak | 15 đến 25 | 15,0 | 24,7 | 19 | 0 |
+
+Giả định của bản AI sau chạy thử:
+
+| Giả định | Kết quả | Bằng chứng |
+|---|---|---|
+| GĐ-01: Response Time Graph vẽ được khi nạp `.jtl` | Đúng | Plan nạp được ở non-GUI, `try1.log` không báo lỗi. SV mở plan trong GUI, nạp `_try/spike/try1.jtl` vào Response Time Graph: Biểu đồ tự vẽ đủ đường thời gian phản hồi của cả 8 label |
+| GĐ-02: Mỗi nhóm đọc CSV riêng | Đúng | DB sau chạy thử: 6 email `w3u000001` tới `w3u000006` (nền), 4 email `w3s000001` tới `w3s000004` (đỉnh), không trùng; 0 dòng có email là `email` |
+| GĐ-03: 2000 thread trong heap 1 GB | Đúng (từ Stress) | Lần Stress chính thức chạy 2000 thread cùng lúc, `jmeter.log` không có `OutOfMemoryError` |
+| GĐ-04: Đỉnh có thể gặp "Connection refused" | Chưa kiểm | Chạy thử chỉ 4 thread ở đỉnh; xem ở lần chính thức |
+| GĐ-05: Nhóm đỉnh dừng đúng giờ, nhóm nền chạy tiếp | Đúng | Bảng thời điểm: Nhóm đỉnh 15,0 tới 24,7; nhóm nền có mẫu tới 38,4 |
+
+### Ghi chú cho bước `run` và phân tích
+
+- Nhóm đỉnh không có dòng TX nào trong chạy thử vì đỉnh 10 giây ngắn hơn một vòng (khoảng 18 giây). Ở lần chính thức đỉnh dài 70 giây, mỗi thread hoàn tất được khoảng 3 vòng nếu chưa quá tải.
+- Label có trên 20.000 mẫu thì percentile của HTML report chỉ tính trên 20.000 mẫu cuối (`03_results.md` mục Stress); lấy số từ `summarize_jtl.py`.
+- Cột `threadName` có tiền tố `Spike base` và `Spike peak`: Dùng để tách tải nền khỏi tải đỉnh khi so p95 trước, trong và sau đỉnh.
+
+### Thay đổi so với bản AI
+
+Chạy thử và kiểm Response Time Graph trong GUI không cho thấy lỗi nào của plan; AI đề xuất không sửa, sinh viên chốt không sửa. Plan giống bản AI (`check_jmx.py same design/ai_raw/plan_spike.md`).
+
+| Vị trí | Thay đổi | Loại | Nhóm lỗi | Vì sao AI sai / bỏ sót | Lý do hoặc căn cứ |
+|---|---|---|---|---|---|
