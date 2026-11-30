@@ -114,6 +114,142 @@ Lệnh: `python skills/performance-testing/scripts/monitor_process.py --summary 
 - Backend dùng dưới 6% của một lõi CPU. Ở mức tải này chưa thấy dấu hiệu nghẽn ở CPU hay thời gian phản hồi; bậc Stress đầu tiên (200 thread) nhiều khả năng vẫn dưới điểm gãy (giả thuyết, chờ Stress).
 - Private MB của backend tăng theo bậc tới khoảng 207 MB rồi đứng từ 21:48:29. Working set thì vẫn tăng trong cùng khoảng đó: Từ 117,3 MB (21:48:34) lên 143,5 MB (21:49:24), rồi lên 168,4 MB (21:50:24). Giả thuyết: Heap của V8 cấp phát trước theo bậc (Private), rồi phần đã cấp được dùng dần (Working set tăng); dữ liệu tích lũy (giỏ hàng trong RAM, `01_workload.md` mục 2 đặc điểm 6) chưa đủ lớn để phân biệt trong 7 phút. Ở Soak cần xem cả hai cột: Working set có dừng ở dưới Private không, và Private có lên bậc mới không.
 
+## Stress
+
+Trạng thái: Sinh viên đã chốt (01/12/2026). Số liệu do AI tóm tắt bằng script.
+
+- Plan: `test-plans/23120061_Stress_20261130.jmx` (commit `a43681d`, đã sửa CSV sau lần chạy hỏng 01:39, xem `02_review.md` mục Stress), chạy với `-Jstep_threads=400`: 5 bậc 400 / 800 / 1200 / 1600 / 2000 thread, mỗi bậc 120 giây gồm 30 giây ramp-up; Recovery 100 thread từ giây 615 trong 120 giây
+- Chạy: 2026-12-01, mẫu đầu 02:15:15, mẫu cuối kết thúc 02:27:30 (735,8 giây); người chạy: 23120061; non-GUI
+- Reset trước khi chạy: Bật lại backend `node server.js` lúc 02:14:45 (DB seed lại); kiểm `curl.exe http://localhost:3000/api/products` trả 5 sản phẩm
+- Máy lúc chạy: JMeter và backend chung máy `LAPTOP-HH13KAN9`; ngoài PowerShell, Task Manager và Snipping Tool không mở ứng dụng nào khác
+- Bằng chứng: `results/Stress/23120061_Stress_20261130.jtl` (298.938 dòng, 41 MB), `html/`, `jmeter.log`, `monitor.csv`, `stress_view_result_tree.png`, 6 ảnh `stress_step1_400.png` tới `stress_step5_2000.png` và `stress_recovery_100.png` (cắt từ video ở mốc đủ tải của từng bậc), video `stress_running.mp4` (14:25, không commit)
+- Dữ liệu dùng: 33.871 dòng `users.csv` (5 bậc) và 639 dòng `users_recovery.csv`; `jmeter.log` không có "End of file", `OutOfMemoryError` hay ERROR
+
+### Số liệu
+
+Lệnh: `python -I skills/performance-testing/scripts/summarize_jtl.py results/Stress/23120061_Stress_20261130.jtl --compare-stats results/Stress/html/statistics.json --timeline 30`
+
+Đối chiếu `statistics.json`: Số mẫu, số lỗi, Avg khớp; p90, p95, p99 lệch ở mọi label. Nguyên nhân đã kiểm: HTML report của JMeter tính percentile trên cửa sổ trượt 20.000 mẫu cuối của mỗi label (`jmeter.reportgenerator.statistic_window`, mặc định 20.000, dòng 80 của `user.properties` để comment). Ở Stress mọi label có trên 20.000 mẫu, nên percentile của HTML report chỉ phản ánh phần cuối lần chạy (bậc 2.000 thread). Tính lại percentile trên 20.000 mẫu cuối của từng label thì khớp HTML report từng số (ví dụ p95 `POST /api/register` 3284,00 so với 3284,0; p95 Tổng 3644,95 so với 3644,95). Số dưới đây là của cả lần chạy, tính trên mọi mẫu. Lần Load không bị vì mọi label dưới 20.000 mẫu.
+
+Cả lần chạy:
+
+| Label | Mẫu | Lỗi | Error % | Avg | Min | p50 | p90 | p95 | p99 | Max | RPS |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| POST /api/register | 34510 | 0 | 0.00 | 553.6 | 1 | 33.0 | 2016.0 | 2683.0 | 3483.0 | 4291 | 46.91 |
+| POST /api/login | 33892 | 0 | 0.00 | 461.1 | 0 | 24.0 | 1722.0 | 2298.0 | 3423.0 | 4291 | 46.23 |
+| GET /api/users/me | 33587 | 0 | 0.00 | 410.6 | 0 | 21.0 | 1609.2 | 2018.6 | 3285.7 | 4316 | 45.82 |
+| GET /api/products/:id | 66328 | 61 | 0.09 | 314.6 | 0 | 9.0 | 1279.0 | 1880.0 | 2920.0 | 4245 | 90.75 |
+| POST /api/cart | 32851 | 36 | 0.11 | 130.5 | 0 | 3.0 | 495.0 | 743.0 | 1235.4 | 2305 | 45.31 |
+| POST /api/checkout | 32691 | 76 | 0.23 | 488.1 | 1 | 32.0 | 1804.0 | 2398.4 | 3529.2 | 4289 | 45.33 |
+| GET /api/orders/:id | 32453 | 0 | 0.00 | 567.2 | 0 | 35.0 | 2062.0 | 2756.0 | 3739.9 | 4542 | 45.10 |
+| Tổng | 266312 | 173 | 0.06 | 405.7 | 0 | 17.0 | 1602.0 | 2175.0 | 3366.9 | 4542 | 362.02 |
+
+| Label | Mẫu | Lỗi | Error % | Avg | Min | p50 | p90 | p95 | p99 | Max | RPS |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| TX W3 customer journey | 32626 | 173 | 0.53 | 2958.5 | 4 | 1419.5 | 7978.3 | 9220.0 | 11155.7 | 13164 | 45.33 |
+
+Theo bậc, chỉ khoảng đủ tải (90 giây cuối mỗi bậc; Recovery từ giây 645): Lọc các dòng có `timeStamp` trong khoảng ra bản sao ngoài `results/`, chạy `summarize_jtl.py <bản sao> --timeline 0`. Cột RPS = số mẫu bắt đầu trong khoảng chia độ dài khoảng (90 giây; Recovery từ giây 645 tới mẫu cuối, 90,8 giây), không lấy RPS của script vì script chia cho khoảng từ mẫu đầu tới lúc mẫu cuối kết thúc, dài hơn 90 giây khi request mất vài giây; CPU và Private lấy từ các dòng `monitor.csv` trong cùng khoảng.
+
+| Bậc | Thread | Khoảng (giây) | Mẫu | RPS | p95 Tổng (ms) | p95 cao nhất (ms) | Error % | CPU `node.exe` một lõi TB / cao nhất (%) | Private cao nhất (MB) |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 400 | 30 đến 120 | 15955 | 177.28 | 4.0 | 6.0 (`POST /api/checkout`) | 0.00 | 12,2 / 16,5 | 212,1 |
+| 2 | 800 | 150 đến 240 | 31969 | 355.21 | 8.0 | 14.0 (`POST /api/checkout`) | 0.00 | 21,6 / 25,3 | 213,5 |
+| 3 | 1200 | 270 đến 360 | 47237 | 524.86 | 125.0 | 135.0 (`POST /api/checkout`) | 0.00 | 28,2 / 31,9 | 153,5 |
+| 4 | 1600 | 390 đến 480 | 51355 | 570.61 | 1850.0 | 2108.1 (`GET /api/orders/:id`) | 0.00 | 30,0 / 36,8 | 231,0 |
+| 5 | 2000 | 510 đến 600 | 56645 | 629.39 | 3304.0 | 3624.9 (`GET /api/orders/:id`) | 0.26 | 42,0 / 70,6 | 240,6 |
+| Recovery | 100 | 645 đến 735 | 4042 | 44.52 | 5.0 | 7.0 (`POST /api/checkout`) | 0.00 | 4,7 / 10,3 | 237,9 |
+
+Theo thời gian (lệnh đầu tiên, khoảng 30 giây):
+
+| Label | Thread | Mẫu | Error % | Avg | p95 | Max | RPS |
+|---|---|---|---|---|---|---|---|
+| 0s | 400 | 2961 | 0.00 | 2.2 | 5.0 | 173 | 98.70 |
+| 30s | 400 | 5215 | 0.00 | 1.5 | 4.0 | 25 | 173.83 |
+| 60s | 400 | 5321 | 0.00 | 1.5 | 4.0 | 22 | 177.37 |
+| 90s | 401 | 5428 | 0.00 | 1.6 | 4.0 | 25 | 180.93 |
+| 120s | 800 | 8183 | 0.00 | 1.4 | 4.0 | 27 | 272.77 |
+| 150s | 800 | 10559 | 0.00 | 1.3 | 4.0 | 40 | 351.97 |
+| 180s | 800 | 10651 | 0.00 | 1.5 | 4.0 | 44 | 355.03 |
+| 210s | 800 | 10744 | 0.00 | 3.8 | 15.0 | 65 | 358.13 |
+| 240s | 1199 | 13501 | 0.00 | 17.2 | 88.0 | 175 | 450.03 |
+| 270s | 1200 | 15654 | 0.00 | 29.5 | 122.0 | 244 | 521.80 |
+| 300s | 1200 | 15903 | 0.00 | 33.7 | 103.0 | 188 | 530.10 |
+| 330s | 1200 | 15669 | 0.00 | 40.8 | 143.0 | 257 | 522.30 |
+| 360s | 1600 | 17060 | 0.00 | 259.5 | 658.0 | 970 | 568.67 |
+| 390s | 1600 | 17359 | 0.00 | 497.3 | 1177.0 | 1662 | 578.63 |
+| 420s | 1600 | 17726 | 0.00 | 400.2 | 1625.7 | 2313 | 590.87 |
+| 450s | 1615 | 16242 | 0.00 | 698.4 | 2212.0 | 3006 | 541.40 |
+| 480s | 1996 | 16678 | 0.14 | 969.6 | 3150.0 | 3997 | 555.93 |
+| 510s | 2000 | 21175 | 0.13 | 644.3 | 2530.0 | 3514 | 705.83 |
+| 540s | 2000 | 16794 | 0.02 | 1410.2 | 2265.0 | 3113 | 559.80 |
+| 570s | 2000 | 18612 | 0.63 | 1108.9 | 3659.0 | 4542 | 620.40 |
+| 600s | 779 | 326 | 0.00 | 1279.1 | 3006.7 | 3040 | 10.87 |
+| 630s | 100 | 1183 | 0.00 | 2.8 | 9.0 | 34 | 39.43 |
+| 660s | 100 | 1311 | 0.00 | 1.7 | 4.0 | 9 | 43.70 |
+| 690s | 100 | 1345 | 0.00 | 1.8 | 4.0 | 13 | 44.83 |
+| 720s | 100 | 712 | 0.00 | 1.8 | 4.0 | 10 | 23.73 |
+
+### So với ngưỡng
+
+Ngưỡng ở `01_workload.md` mục 6: Điểm gãy là bậc đầu tiên có p95 > 800 ms hoặc error > 1%; nhóm hồi phục phải đạt ngưỡng Load.
+
+| Tiêu chí | Thực tế | Kết luận |
+|---|---|---|
+| Bậc cao nhất còn đạt | Bậc 3, 1200 thread: p95 cao nhất 135 ms, 0% lỗi, 524,86 RPS | |
+| Điểm gãy | Bậc 4, 1600 thread: p95 Tổng 1850 ms, 6 trên 7 label có p95 > 800 ms (chỉ `POST /api/cart` 640 ms); lỗi vẫn 0% | Gãy ở 1600 thread do thời gian phản hồi, không do lỗi |
+| Error % ở mọi bậc | Cao nhất 0,26% (bậc 5); khoảng 30 giây cao nhất 0,63% (giây 570) | Không bậc nào vượt 1% |
+| Cách gãy | Thời gian phản hồi tăng vọt (p95 Tổng 125 → 1850 → 3304 ms) trong khi RPS tăng chậm hơn nhiều so với số thread (525 → 571 → 629: Thread tăng 33% thì RPS tăng 9%, thread tăng tiếp 25% thì RPS tăng 10%). Không có mã 5xx; 173 lỗi "Connection reset"; backend không dừng (`monitor.csv` đo cùng PID 20916 tới 02:27:40) | Suy giảm dần, không sập |
+| Hồi phục | Recovery 100 thread: p95 Tổng 5 ms, cao nhất 7 ms, 0% lỗi, 44,52 RPS (Load: p95 4 ms, 44,28 RPS) | Đạt |
+
+### Lỗi
+
+173 dòng lỗi (không tính dòng TX), cùng một loại:
+
+| Label | Mã | Thông báo | Số dòng |
+|---|---|---|---|
+| POST /api/checkout | Non HTTP response code: java.net.SocketException | Non HTTP response message: Connection reset | 76 |
+| GET /api/products/:id | Non HTTP response code: java.net.SocketException | Non HTTP response message: Connection reset | 61 |
+| POST /api/cart | Non HTTP response code: java.net.SocketException | Non HTTP response message: Connection reset | 36 |
+
+- Thời điểm (giây từ mẫu đầu, theo khoảng 10 giây): 480 (17), 490 (7), 510 (28), 540 (3), 580 (1), 590 (116), 600 (1). Không có lỗi trước giây 480 (tức trước khi bậc 5 bắt đầu).
+- Theo thread group: Bậc 1: 43, bậc 2: 28, bậc 3: 30, bậc 4: 35, bậc 5: 37; Recovery 0.
+- Không có lỗi assertion (body sai) nào và không có `HttpHostConnectException` ("Connection refused") như lần chạy hỏng 01:39 (`results/Stress_failed_run1/`).
+- Mẫu lỗi xem trong `stress_view_result_tree.png`: Connect Time 0, Sent bytes 0. Giả thuyết: JMeter gửi request trên một kết nối giữ sẵn (keep-alive) mà backend đã đóng, nên request chưa đi được; chưa có bằng chứng phía backend.
+
+### Tài nguyên
+
+Lệnh: `python skills/performance-testing/scripts/monitor_process.py --summary results/Stress/monitor.csv`
+
+```
+- 151 lần đo, từ 2026-12-01T02:15:09 đến 2026-12-01T02:27:40 (756 giây)
+- CPU (% toàn máy): Trung bình 1.1, cao nhất 3.5
+- Working set (MB): Đầu 47.9, cuối 85.9, cao nhất 223.6
+- Private (MB): Đầu 59.0, cuối 98.7, cao nhất 240.6
+- Xu hướng Private: Trung bình 10% đầu 109.0 MB, 10% cuối 97.8 MB, chênh -11.2 MB trong 12.5 phút (-0.90 MB/phút)
+```
+
+- Theo bậc (bảng ở mục Số liệu): Ở bậc gãy (1600 thread), CPU của `node.exe` trung bình 30,0% một lõi, cao nhất 36,8%; CPU toàn máy (`sys_cpu_pct`) trung bình 6,6%. Ở bậc 2000 thread cao nhất 70,6% một lõi.
+- Ảnh `stress_step5_2000.png` (Task Manager, tab Processes): `node` 1,7% CPU, 186,3 MB; Java 1.395,3 MB; cột Disk toàn máy 69%, `node` 5,3 MB/s.
+- Private của backend lên xuống trong lúc chạy (cao nhất 240,6 MB ở bậc 5, 153,5 MB ở bậc 3), không tăng đều.
+
+### Nhận xét
+
+- Điểm gãy ở 1600 thread: Từ bậc 3 lên bậc 4, p95 Tổng tăng từ 125 ms lên 1850 ms trong khi RPS chỉ tăng từ 525 lên 571. Thông lượng trung bình theo bậc cao nhất là 629 RPS ở bậc 5 (2000 thread), lúc p95 đã quá 3 giây.
+- Khi gãy, backend không trả lỗi mà xếp hàng: Request chờ lâu hơn, lỗi rất ít (0,06% cả lần chạy). Ngưỡng error ≤ 1% không bao giờ bị vượt; điểm gãy chỉ thấy được qua p95.
+- CPU của `node.exe` ở bậc gãy chỉ khoảng 30% một lõi, chưa chạm 100%. Giả thuyết: Nghẽn không nằm ở CPU của tiến trình Node mà ở chỗ khác, ví dụ ghi SQLite tuần tự trên một kết nối (`01_workload.md` mục 2 đặc điểm 11) hoặc I/O đĩa (Disk 69% trong ảnh bậc 5). Chưa có bằng chứng đo riêng; để Task 2 xét.
+- Hồi phục tốt: Khi tải về 100 thread, p95 về 5 ms và 0 lỗi; ngay khoảng 30 giây đầu của Recovery (từ giây 630, còn đang ramp-up) p95 đã là 9 ms.
+- Percentile trong HTML report của Stress chỉ tính trên 20.000 mẫu cuối mỗi label, nên cao hơn số của cả lần chạy (p95 Tổng 3644,95 so với 2175 ms). Khi trích số vào report hoặc khi kiểm bản phân tích của AI ở Task 2, dùng số của `summarize_jtl.py`.
+
 ## Ngưỡng endurance
 
-Chưa có: Cần kết quả Stress (bậc cao nhất còn đạt) và Soak.
+Từ Stress (Soak chưa chạy):
+
+| Chỉ số | Giá trị | Lấy từ |
+|---|---|---|
+| RPS ổn định tối đa | 524,86 RPS | Stress bậc 3 (1200 thread), giây 270 đến 360: 47.237 mẫu / 90 giây |
+| p95 tại mức đó | 125 ms (Tổng), cao nhất 135 ms (`POST /api/checkout`) | Như trên |
+| Error % tại mức đó | 0% | Như trên |
+| Trần bộ nhớ (Private MB) | 240,6 MB | `results/Stress/monitor.csv`, bậc 5 |
+| Xu hướng bộ nhớ khi soak | Chưa có | Soak |
+
+Mức Soak theo CH-workload-07a: 80% của 1200 = 960 thread. Mức khoảng 900 thread ở `01_workload.md` mục 5 tính theo 250 byte mỗi dòng `.jtl`; thực đo ở Load và Stress khoảng 139 byte mỗi dòng (Stress: 41.436.503 byte / 298.938 dòng). Với 960 thread giữ 15 phút (`duration` 1020): Khoảng 960 × 960 giây × 0,443 ≈ 408.000 request, cộng 1/8 dòng TX ≈ 459.000 dòng, khoảng 64 MB, dưới 100 MB; khoảng 51.000 tài khoản, dưới 200.000 dòng `users.csv`. Vậy giữ đủ 15 phút được; chốt ở bước chạy Soak.
