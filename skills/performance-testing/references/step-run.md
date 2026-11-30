@@ -7,7 +7,10 @@
 1. Plan đã review và commit; `check_jmx.py check` không ERROR.
 2. Hệ thống: Bật lại hoặc reset theo dự án; khóa tài khoản đã reset; ghi các bước đã làm (đề yêu cầu ghi bước reset giữa các lần chạy).
 3. Máy: Tắt ứng dụng nặng không cần thiết, cắm sạc, tắt chế độ ngủ; ghi lại ứng dụng còn mở.
-4. Resource monitor: Task Manager mở, thấy tiến trình backend (tab Details, cột CPU, Memory); khung hình có cả JMeter (hoặc cửa sổ lệnh JMeter) và Task Manager.
+4. Resource monitor: Task Manager mở, thấy tiến trình backend; khung hình có cả JMeter (hoặc cửa sổ lệnh JMeter) và Task Manager. Chỉnh trước khi quay và nhìn lại một lần (lần Load của W3 ngày 30/11 quay xong mới thấy sai):
+   - Bật backend trước, rồi mở tab Processes và gõ tên tiến trình backend (ví dụ `node`) vào ô tìm kiếm để chỉ còn dòng đó. Tab này có sẵn cột CPU (một chữ số thập phân) và Memory (MB).
+   - Kiểm chỉ còn một tiến trình backend: Ứng dụng khác cũng có thể chạy `node.exe`. Muốn khớp với `monitor_process.py` thì chuột phải tiêu đề cột, tick PID.
+   - Không dùng tab Details với cột "Working set delta" (hiện mức thay đổi, sắp theo cột này thì các dòng nhảy liên tục). Trên máy thử (Windows 11 build 26300), đổi cột ở tab Details không có tác dụng.
 5. Video: Đọc dự án (`WORKFLOW.md`, đề) xem có bắt buộc quay lần chạy chính thức không. Bắt buộc thì nói rõ là **phải** bật quay trước khi chạy lệnh (quay lại sau nghĩa là phải chạy lại), không ghi "nếu muốn". Không rõ thì hỏi sinh viên.
 6. Thư mục `<results>/<Kịch bản>/html` chưa có (JMeter cần thư mục trống).
 7. Bật `monitor_process.py` trong cửa sổ riêng **trước** JMeter, không dùng `--duration` (JMeter khởi động mất khoảng 10 giây); dừng bằng Ctrl+C sau khi JMeter in "end of run".

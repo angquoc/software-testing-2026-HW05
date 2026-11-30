@@ -95,3 +95,6 @@
 - 30/11/2026, bước `review` plan Load của W3 (EShop), chạy thử 2 thread:
   - Mẫu JSON Assertion cũ của skill (mỗi trường một assertion) làm `.jtl` có `success` = `false` mà `failureMessage` trống: JSON Assertion qua để lại message `""` và JMeter chỉ ghi message khác `null` đầu tiên. Đã đổi sang một JSR223 Assertion mỗi request (`jmeter-patterns.md` mục 6). Cách bắt: Cố ý chạy thử không restart backend để login fail, xem cột `failureMessage`.
   - Vòng bị cắt khi hết `duration` không sinh dòng TX; tỉ lệ lỗi hành trình tính trên dòng TX có trong `.jtl` (`jmeter-patterns.md` mục 8).
+- 30/11/2026, bước `run` Load của W3 (EShop), 100 thread non-GUI:
+  - Video và ảnh có Task Manager nhưng cột bộ nhớ là "Working set delta", cột CPU hiện `00`, `node.exe` nằm ở cuối danh sách: Ảnh không cho thấy tài nguyên của backend. Lần chạy lại vẫn vậy vì đổi cột ở tab Details không có tác dụng trên máy này; checklist `step-run.md` mục 4 giờ dùng tab Processes lọc theo tên tiến trình.
+  - Aggregate Report trong GUI cộng dòng TX (`parent` = `false`) vào TOTAL (18.034 mẫu, p95 13 ms) trong khi HTML report và `summarize_jtl.py` không cộng (16.082 mẫu, p95 4 ms). Số trong report lấy từ HTML report; ảnh listener ghi chú chỗ khác này.
