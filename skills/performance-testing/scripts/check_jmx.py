@@ -4,8 +4,9 @@ Lệnh:
   python check_jmx.py check test-plans/23120061_Load_20261129.jmx [plan khác ...] [--no-name-check]
       In tham số thread group, CSV, sampler, assertion, timer, listener của từng plan.
       ERROR: XML hỏng; sai tên file; CSV đường dẫn tuyệt đối hoặc không có file; HTTP request không có assertion
-             trong phạm vi; token JWT viết thẳng; địa chỉ ngoài localhost; listener trùng loại giữa các plan.
-      WARN:  Không có timer; body POST/PUT không dùng biến; cần plugin; View Results Tree bật khi chạy tải; functional mode.
+             trong phạm vi; token JWT viết thẳng; địa chỉ ngoài localhost; listener trùng loại giữa các plan;
+             Module Controller không tìm thấy phần tử theo đường dẫn tên.
+      WARN:  Không có timer (tính cả phần Module Controller gọi tới); body POST/PUT không dùng biến; cần plugin; View Results Tree giữ mọi response (không bật chỉ hiện lỗi); functional mode.
   python check_jmx.py same <work>/ai_raw/plan_load.md [--root .]
       File ghi ở dòng "File: `<đường dẫn>`" còn giống hệt khối code ngay sau không (bỏ qua khác biệt CRLF / LF).
   python check_jmx.py changes <work>/01_workload.md ...
@@ -97,6 +98,33 @@ def is_timer(n):
     return n.tag.endswith("Timer") or (n.tag == "TestAction" and n.prop("ActionProcessor.action") == "1")
 
 
+def module_target(top, node):
+    """Phần tử mà Module Controller gọi tới, tìm theo ModuleController.node_path; không thấy thì None."""
+    path = [(p.text or "").strip() for prop in node.el.iter("collectionProp")
+            if prop.get("name") == "ModuleController.node_path" for p in prop]
+    # Phần tử đầu là nút gốc "Test Plan" của cây trong GUI, không có trong file .jmx.
+    level, target = top, None
+    for name in path[1:]:
+        target = next((c for c in level if c.name == name), None)
+        if target is None:
+            return None
+        level = target.children
+    return target
+
+
+def has_timer(nodes, top, seen=()):
+    for c, _ in walk(nodes):
+        if not c.enabled:
+            continue
+        if is_timer(c):
+            return True
+        if c.tag == "ModuleController":
+            t = module_target(top, c)
+            if t is not None and id(t) not in seen and has_timer(t.children, top, seen + (id(t),)):
+                return True
+    return False
+
+
 def user_vars(nodes):
     out = {}
     for n, _ in walk(nodes):
@@ -170,10 +198,16 @@ def check_plan(path, name_check):
                   + (f", duration={n.prop('ThreadGroup.duration')}s, delay={n.prop('ThreadGroup.delay')}s" if sched else "")
                   + f", lỗi sampler thì {n.prop('ThreadGroup.on_sample_error') or 'continue'}")
             if n.enabled and n.tag != "SetupThreadGroup" and n.tag != "PostThreadGroup":
-                has_timer_tg[n.name] = any(is_timer(c) and c.enabled for c, _ in walk(n.children)) or \
-                    in_scope(n, scope, is_timer)
+                has_timer_tg[n.name] = has_timer(n.children, nodes) or in_scope(n, scope, is_timer)
         if not n.enabled:
             continue
+        if n.tag == "ModuleController":
+            t = module_target(nodes, n)
+            if t is None:
+                path = " / ".join((p.text or "").strip() for p in n.el.iter("stringProp"))
+                say("ERROR", f"Module Controller `{n.name}` không tìm thấy `{path}` (đổi tên Test Plan hoặc phần tử?)")
+            else:
+                print(f"  Module Controller `{n.name}`: Gọi `{t.name}` [{t.tag}]")
         if n.tag == "CSVDataSet":
             fn = n.prop("filename")
             print(f"  CSV `{n.name}`: file={fn}, biến={n.prop('variableNames') or '(dòng đầu)'}, "
@@ -205,7 +239,7 @@ def check_plan(path, name_check):
             listeners.add(kind)
             fn = n.prop("filename")
             print(f"  Listener `{n.name}`: {kind}" + (f", ghi file {fn}" if fn else ""))
-            if kind == "View Results Tree":
+            if kind == "View Results Tree" and n.prop("ResultCollector.error_logging") != "true":
                 say("WARN", "View Results Tree giữ mọi response trong bộ nhớ; khi chạy tải nên chỉ hiện lỗi "
                             "hoặc chạy non-GUI")
     for tg, ok in has_timer_tg.items():

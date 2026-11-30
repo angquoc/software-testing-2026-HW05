@@ -98,3 +98,6 @@
 - 30/11/2026, bước `run` Load của W3 (EShop), 100 thread non-GUI:
   - Video và ảnh có Task Manager nhưng cột bộ nhớ là "Working set delta", cột CPU hiện `00`, `node.exe` nằm ở cuối danh sách: Ảnh không cho thấy tài nguyên của backend. Lần chạy lại vẫn vậy vì đổi cột ở tab Details không có tác dụng trên máy này; checklist `step-run.md` mục 4 giờ dùng tab Processes lọc theo tên tiến trình.
   - Aggregate Report trong GUI cộng dòng TX (`parent` = `false`) vào TOTAL (18.034 mẫu, p95 13 ms) trong khi HTML report và `summarize_jtl.py` không cộng (16.082 mẫu, p95 4 ms). Số trong report lấy từ HTML report; ảnh listener ghi chú chỗ khác này.
+- 30/11/2026, bước `plan` Stress của W3 (EShop), workflow để trong Test Fragment, 6 thread group gọi bằng Module Controller:
+  - `check_jmx.py check` cũ không lần theo Module Controller nên báo nhầm 6 WARN "không có timer"; View Results Tree đã bật chỉ hiện lỗi vẫn bị WARN. Đã sửa script: Tính timer trong phần Module Controller gọi tới, bỏ WARN khi `error_logging` = `true`.
+  - Module Controller tìm Test Fragment theo tên, gồm cả tên Test Plan (`ModuleController.node_path`). Đổi tên Test Plan mà không sửa đường dẫn thì plan chạy ra 0 mẫu; `check_jmx.py check` nay báo ERROR cho trường hợp này.
