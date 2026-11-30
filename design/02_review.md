@@ -150,3 +150,63 @@ Giả định của bản AI sau chạy thử:
 |---|---|---|---|---|---|
 | ★ Cả 8 request | 13 JSON Assertion (mỗi trường một assertion) → mỗi request một JSR223 Assertion (Groovy) kiểm cùng các trường, chỉ đặt message khi fail, báo riêng trường hợp body không phải JSON. Response Assertion mã 200 giữ nguyên, đứng trước | Sai | Assertion yếu / thiếu | Giới hạn model: AI không biết JMeter chỉ ghi vào `.jtl` message khác `null` đầu tiên của các assertion (`SampleResult.getFirstAssertionFailureMessage`), không xét assertion đó qua hay fail. JSON Assertion khi qua để lại message `""`, nên che message của assertion fail đứng sau: `.jtl` có `success` = `false` mà `failureMessage` trống | AI phát hiện khi chạy thử theo yêu cầu của SV (lần 2: 7 login lỗi, `failureMessage` trống). Xác nhận bằng `.jtl` XML của lần gỡ lỗi và `javap -c` trên `ApacheJMeter_core.jar`. Sau sửa, lần 4: `failureMessage` = `user.id=3 expected 11` |
 | `GET /api/users/me` | Thêm kiểm `name` = `${name}` | Quyết định của SV | Assertion yếu / thiếu | | CH-plan-load-01a. AI đề xuất để kiểm UTF-8 ở mọi vòng (FR-04 có trường Họ Tên). Lần 3: Qua 8/8 với tên tiếng Việt có dấu |
+
+## Stress
+
+Trạng thái: Sinh viên đã chốt (01/12/2026): Giữ nguyên plan như bản AI, không sửa.
+
+- Bản AI: `design/ai_raw/plan_stress.md` (2026-11-30 23:37), commit `780f47d`
+- Plan: `test-plans/23120061_Stress_20261130.jmx`
+- Cập nhật: 2026-12-01 00:28
+- Chạy thử: AI chạy theo yêu cầu của SV, non-GUI từ thư mục gốc dự án, ghi vào `_try/stress/`; backend `localhost:3000` vừa bật lại (DB seed lại: 2 tài khoản, 0 đơn)
+- Kiểm tĩnh: `check_jmx.py check` (bản đã sửa ở commit `36edfb8`, lần theo Module Controller) cho 0 ERROR, 0 WARN; Module Controller trỏ tới `W3 customer journey (fragment)`
+
+### Quyết định đã chốt
+
+| Mã | Chọn | Nội dung |
+|---|---|---|
+| Hỏi trước khi viết, câu 1 | b | Workflow đặt trong Test Fragment, 6 thread group gọi bằng Module Controller |
+| Hỏi trước khi viết, câu 2 | Mang hết | Giữ mọi sửa của plan Load (JSR223 Assertion mỗi request, kiểm `name`) |
+| Tải của lần chạy chính thức | `-Jstep_threads=400` | 5 bậc 400 / 800 / 1200 / 1600 / 2000 thread để tìm được điểm gãy thực sự (lần Load: 100 thread chỉ dùng tối đa 5,6% một lõi CPU, `03_results.md`). Theo `01_workload.md` mục 5, tăng tải bằng `-J` không phải sửa plan. Ước tính khi chưa quá tải: Khoảng 308.000 mẫu, khoảng 38.500 vòng (dưới 50.000 dòng `users.csv`), `.jtl` khoảng 45 MB |
+| Kiểm heap trước khi chạy chính thức | Chạy thử `step_threads=400`, `step_len=3` | Xác nhận JMeter heap 1 GB không bị `OutOfMemoryError` ở 2000 thread (GĐ-06). Lệnh đề xuất của AI: `jmeter -n -t test-plans/23120061_Stress_20261130.jmx -Jstep_threads=400 -Jstep_len=3 -Jstep_rampup=1 -Jrecovery_rampup=1 -Jrecovery_gap=2 -Jrecovery_duration=5 -l _try/stress/heap.jtl -j _try/stress/heap.log`; thêm `-Jstep_rampup=1` vì ramp-up mặc định 30 giây dài hơn mỗi bậc 3 giây, nhiều thread sẽ không kịp khởi động. Restart backend sau lần chạy thử này, trước lần chính thức |
+
+### Lần chạy thử
+
+| Lần | Tham số | Kết quả |
+|---|---|---|
+| 1 | `-Jstep_threads=2 -Jstep_rampup=2 -Jstep_len=10 -Jrecovery_threads=2 -Jrecovery_rampup=2 -Jrecovery_gap=5 -Jrecovery_duration=10` | 150 request, 0 lỗi, 64,8 giây; `jmeter.log` không có ERROR, WARN hay Exception |
+
+Thời điểm theo thread group (giây tính từ mẫu đầu tiên, đọc từ `_try/stress/try1.jtl`):
+
+| Thread group | Thiết kế (`delay` đến hết `duration`) | Mẫu đầu | Mẫu cuối kết thúc | Số mẫu (gồm dòng TX) |
+|---|---|---|---|---|
+| Stress step 1 | 0 đến 50 | 0,0 | 48,6 | 46 |
+| Stress step 2 | 10 đến 50 | 9,9 | 48,3 | 44 |
+| Stress step 3 | 20 đến 50 | 19,9 | 49,2 | 28 |
+| Stress step 4 | 30 đến 50 | 29,9 | 49,6 | 24 |
+| Stress step 5 | 40 đến 50 | 39,9 | 49,6 | 10 |
+| Recovery | 55 đến 65 | 54,9 | 64,8 | 10 |
+
+Giả định của bản AI sau chạy thử:
+
+| Giả định | Kết quả | Bằng chứng |
+|---|---|---|
+| GĐ-01: Module Controller tìm được Test Fragment theo đường dẫn tên | Đúng | Cả 6 thread group đều có mẫu; `jmeter.log` không báo lỗi |
+| GĐ-02: Test Fragment không tự chạy | Đúng | Mọi dòng trong `.jtl` thuộc một trong 6 thread group |
+| GĐ-03: `__jexl3` lồng `__P` trong `delay`, `duration` tính đúng | Đúng | Bảng thời điểm ở trên: Mẫu đầu đúng `delay`, mọi bậc dừng trước giây 50, Recovery từ 54,9 tới 64,8 |
+| GĐ-04: Khối TX chạy như ở plan Load | Đúng | 0 lỗi ở cả 8 label; 12 dòng TX, 0 lỗi |
+| GĐ-05: CSV dùng chung cho 6 nhóm, email không lặp | Đúng | DB sau chạy thử: 24 tài khoản `w3u000001` tới `w3u000024`, 24 email khác nhau, bằng số lần `POST /api/register` |
+| GĐ-06: 1000 thread nằm trong heap 1 GB | Chưa kiểm | Chạy thử chỉ có tối đa 10 thread; kiểm ở lần chạy chính thức (`jmeter.log`, `OutOfMemoryError`) |
+
+### Ghi chú cho bước `run` và phân tích
+
+- Thread của các bậc dừng sớm hơn mốc `duration` vài giây (bậc 1: Mẫu cuối kết thúc ở 48,6 so với 50): Hết thời gian trong lúc đang nghỉ think-time thì thread dừng luôn. Ở lần chính thức, các khoảng 30 giây cuối của bậc 5 có thể ít mẫu hơn các khoảng trước.
+- Số dòng TX (12) bằng một nửa số lần đăng ký (24) vì mỗi bậc chạy thử chỉ 10 giây, ngắn hơn một vòng (khoảng 18 giây). Ở lần chính thức, mỗi thread chỉ mất một vòng dở dang khi hết `duration`.
+- Cột `threadName` có tiền tố `Stress step 1` tới `Stress step 5`, `Recovery`: Dùng để tách mẫu theo bậc khi tìm điểm gãy.
+
+### Thay đổi so với bản AI
+
+Chạy thử không cho thấy lỗi nào của plan; AI đề xuất không sửa, sinh viên chốt không sửa. Plan giống bản AI (`check_jmx.py same design/ai_raw/plan_stress.md`).
+
+| Vị trí | Thay đổi | Loại | Nhóm lỗi | Vì sao AI sai / bỏ sót | Lý do hoặc căn cứ |
+|---|---|---|---|---|---|
