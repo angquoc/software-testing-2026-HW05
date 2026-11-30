@@ -240,6 +240,137 @@ Lệnh: `python skills/performance-testing/scripts/monitor_process.py --summary 
 - Hồi phục tốt: Khi tải về 100 thread, p95 về 5 ms và 0 lỗi; ngay khoảng 30 giây đầu của Recovery (từ giây 630, còn đang ramp-up) p95 đã là 9 ms.
 - Percentile trong HTML report của Stress chỉ tính trên 20.000 mẫu cuối mỗi label, nên cao hơn số của cả lần chạy (p95 Tổng 3644,95 so với 2175 ms). Khi trích số vào report hoặc khi kiểm bản phân tích của AI ở Task 2, dùng số của `summarize_jtl.py`.
 
+## Spike
+
+Trạng thái: Sinh viên đã chốt (01/12/2026). Số liệu do AI tóm tắt bằng script.
+
+- Plan: `test-plans/23120061_Spike_20261201.jmx` (commit `1f18cb9`, giữ nguyên ở bước `review`), tham số mặc định: Nhóm nền 50 thread (ramp-up 60 giây, chạy 480 giây); nhóm đỉnh 1950 thread (ramp-up 10 giây, chạy 70 giây từ giây 180), tổng 2000 thread ở đỉnh
+- Chạy: 2026-12-01, mẫu đầu 03:11:40, mẫu cuối kết thúc 03:19:40 (480,0 giây); người chạy: 23120061; non-GUI
+- Reset trước khi chạy: Bật lại backend `node server.js` lúc 03:11:13 (DB seed lại)
+- Máy lúc chạy: JMeter và backend chung máy `LAPTOP-HH13KAN9`; ngoài PowerShell, Task Manager và Snipping Tool không mở ứng dụng nào khác
+- Bằng chứng: `results/Spike/23120061_Spike_20261201.jtl` (129.840 dòng, 32 MB), `html/`, `jmeter.log`, `monitor.csv`, `spike_response_time_graph.png`, 5 ảnh cắt từ video (`spike_before_50.png`, `spike_peak_2000.png`, `spike_peak_errors.png`, `spike_after_50.png`, `spike_end_50.png`), video `spike_running.mp4` (10:59, không commit)
+- Dữ liệu dùng: 1.875 dòng `users.csv` (nhóm nền), 37.574 dòng `users_spike.csv` (nhóm đỉnh, trên 150.000); `jmeter.log` không có "End of file" hay `OutOfMemoryError`
+
+### Số liệu
+
+Lệnh: `python -I skills/performance-testing/scripts/summarize_jtl.py results/Spike/23120061_Spike_20261201.jtl --compare-stats results/Spike/html/statistics.json --timeline 10`
+
+Đối chiếu `statistics.json`: Số mẫu, số lỗi, Avg khớp; p90, p95, p99 lệch ở `POST /api/register` (39.449 mẫu), `TX W3 customer journey` (38.492 mẫu) và Total (91.348 mẫu), là các dòng có trên 20.000 mẫu. Cùng nguyên nhân như ở Stress: HTML report chỉ tính percentile trên 20.000 mẫu cuối. Số dưới đây tính trên mọi mẫu.
+
+Cả lần chạy:
+
+| Label | Mẫu | Lỗi | Error % | Avg | Min | p50 | p90 | p95 | p99 | Max | RPS |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| POST /api/register | 39449 | 30797 | 78.07 | 164.0 | 0 | 57.0 | 164.0 | 192.0 | 3520.5 | 7825 | 82.23 |
+| POST /api/login | 8125 | 279 | 3.43 | 187.9 | 0 | 1.0 | 64.0 | 1821.4 | 3677.4 | 7360 | 17.03 |
+| GET /api/users/me | 7786 | 102 | 1.31 | 162.5 | 0 | 1.0 | 21.0 | 1086.6 | 3529.2 | 7828 | 16.32 |
+| GET /api/products/:id | 14900 | 260 | 1.74 | 123.6 | 0 | 1.0 | 12.0 | 173.9 | 3415.0 | 7375 | 31.57 |
+| POST /api/cart | 7172 | 85 | 1.19 | 79.8 | 0 | 0.0 | 114.0 | 683.3 | 1359.6 | 5154 | 15.34 |
+| POST /api/checkout | 7045 | 98 | 1.39 | 427.5 | 1 | 5.0 | 2367.0 | 3140.5 | 3733.9 | 6680 | 15.18 |
+| GET /api/orders/:id | 6871 | 213 | 3.10 | 476.3 | 0 | 2.0 | 2729.0 | 3348.8 | 3913.0 | 7821 | 14.87 |
+| Tổng | 91348 | 31834 | 34.85 | 196.6 | 0 | 5.0 | 162.0 | 1298.5 | 3609.5 | 7828 | 190.42 |
+
+| Label | Mẫu | Lỗi | Error % | Avg | Min | p50 | p90 | p95 | p99 | Max | RPS |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| TX W3 customer journey | 38492 | 31834 | 82.70 | 352.9 | 0 | 87.0 | 222.0 | 2244.0 | 6632.3 | 10764 | 83.27 |
+
+Số của cả lần chạy bị cơn lỗi ở cuối đỉnh chi phối (31.834 trên 91.348 mẫu, đều trong giây 236 tới 251), nên phân tích theo khoảng dưới đây.
+
+Theo khoảng (giây từ mẫu đầu; không tính dòng TX; p95 theo cách "weibull" như `summarize_jtl.py`, tính bằng script tạm trên `.jtl`):
+
+| Khoảng | Nhóm | Mẫu | Lỗi | Error % | p95 (ms) | RPS |
+|---|---|---|---|---|---|---|
+| 60 đến 180 (trước đỉnh) | Nền | 2672 | 0 | 0.00 | 5.0 | 22.3 |
+| 180 đến 230 (đỉnh, 50 giây đầu) | Cả hai | 41195 | 0 | 0.00 | 18.0 | 823.9 |
+| 180 đến 230 | Nền | 1106 | 0 | 0.00 | 16.0 | 22.1 |
+| 230 đến 250 (đỉnh, 20 giây cuối) | Cả hai | 38409 | 28554 | 74.34 | 3261.0 | 1920.5 |
+| 230 đến 250 | Nền | 449 | 172 | 38.31 | 3464.5 | 22.4 |
+| 250 đến 280 (30 giây đầu sau đỉnh) | Cả hai | 3908 | 3280 | 83.93 | 175.0 | 130.3 |
+| 250 đến 280 | Nền | 1070 | 453 | 42.34 | 99.8 | 35.7 |
+| 280 đến 310 (30 giây tiếp) | Nền | 675 | 0 | 0.00 | 9.0 | 22.5 |
+| 310 đến 450 | Nền | 3113 | 0 | 0.00 | 8.0 | 22.2 |
+| 450 đến 480 | Nền | 656 | 0 | 0.00 | 4.0 | 21.9 |
+
+Theo thời gian, quanh đỉnh (lệnh đầu tiên, khoảng 10 giây):
+
+| Label | Thread | Mẫu | Error % | Avg | p95 | Max | RPS |
+|---|---|---|---|---|---|---|---|
+| 160s | 50 | 227 | 0.00 | 1.9 | 5.0 | 9 | 22.70 |
+| 170s | 105 | 280 | 0.00 | 2.1 | 5.0 | 10 | 28.00 |
+| 180s | 2000 | 6695 | 0.00 | 2.5 | 5.0 | 83 | 669.50 |
+| 190s | 2000 | 7215 | 0.00 | 2.0 | 8.0 | 62 | 721.50 |
+| 200s | 2000 | 10137 | 0.00 | 6.7 | 27.0 | 111 | 1013.70 |
+| 210s | 2000 | 7959 | 0.00 | 3.8 | 15.0 | 85 | 795.90 |
+| 220s | 2000 | 9328 | 0.00 | 4.5 | 18.0 | 106 | 932.80 |
+| 230s | 2000 | 6867 | 0.13 | 779.9 | 2982.4 | 3868 | 686.70 |
+| 240s | 2000 | 32379 | 91.29 | 379.2 | 3291.0 | 7828 | 3237.90 |
+| 250s | 1296 | 2444 | 92.68 | 54.7 | 94.0 | 2154 | 244.40 |
+| 260s | 50 | 230 | 0.00 | 5.9 | 26.0 | 43 | 23.00 |
+| 270s | 50 | 212 | 0.00 | 4.1 | 18.3 | 45 | 21.20 |
+| 280s | 50 | 233 | 0.00 | 3.0 | 9.0 | 14 | 23.30 |
+| 290s | 50 | 211 | 0.00 | 2.3 | 9.0 | 14 | 21.10 |
+| 300s | 50 | 231 | 0.00 | 2.9 | 8.0 | 15 | 23.10 |
+
+Các khoảng 10 giây từ 310 tới 440 có p95 từ 7,9 đến 9 ms, 0 lỗi; từ 450 về 4 đến 4,4 ms.
+
+### So với ngưỡng
+
+Ngưỡng ở `01_workload.md` mục 6 (Spike) và CH-workload-06a.
+
+| Tiêu chí | Thực tế | Kết luận |
+|---|---|---|
+| p95 ≤ 800 ms trước đỉnh | 5 ms (giây 60 đến 180) | Đạt |
+| Error ≤ 1% ngoài khoảng đỉnh | Trước đỉnh 0%. Cơn lỗi kéo dài 1,2 giây quá mốc kết thúc đỉnh (giây 250): Nhóm nền 453 lỗi trong khoảng 250 đến 280 (42,34%); từ giây 251,2 về sau 0% | Không đạt, chỉ do 1,2 giây đuôi của cơn lỗi |
+| Không có lỗi phía kết nối trong đỉnh | 28.554 lỗi trong giây 230 đến 250, gần hết là `HttpHostConnectException` ("Connection refused") | Không đạt |
+| Hồi phục (CH-workload-06a): Trong 60 giây sau đỉnh, p95 mỗi khoảng 30 giây ≤ 1,2 × p95 trước đỉnh = 6 ms | 250 đến 280: 175 ms (cả hai nhóm), 99,8 ms (nền); 280 đến 310: 9 ms | Không đạt. p95 về ≤ 6 ms từ khoảng giây 450, tức khoảng 200 giây sau đỉnh |
+
+### Lỗi
+
+| Nhóm | Loại | Số dòng |
+|---|---|---|
+| Spike peak | `HttpHostConnectException` ("Connection refused") | 31.147 |
+| Spike base | `HttpHostConnectException` ("Connection refused") | 624 |
+| Spike peak | `SocketException` ("Connection reset") | 62 |
+| Spike base | `SocketException` ("Connection reset") | 1 |
+
+- Mọi lỗi nằm trong giây 236 đến 251,2. Theo khoảng 2 giây: 236 (2), 238 (7), 240 (21), 242 (1.387), 244 (8.905), 246 (8.812), 248 (9.420), 250 (3.280).
+- Không có lỗi assertion (body sai), không có mã 5xx.
+- `POST /api/register` có 30.797 lỗi vì request lỗi bỏ phần còn lại của vòng (`startnextloop`) và vòng mới bắt đầu bằng đăng ký, không qua think-time: Lúc cơn lỗi, số request vọt lên: Giây 230 đến 250 trung bình 1.920,5 RPS, riêng giây 240 đến 250 là 3.237,9 RPS.
+
+### Tài nguyên
+
+Lệnh: `python skills/performance-testing/scripts/monitor_process.py --summary results/Spike/monitor.csv`
+
+```
+- 110 lần đo, từ 2026-12-01T03:11:35 đến 2026-12-01T03:20:40 (551 giây)
+- CPU (% toàn máy): Trung bình 0.3, cao nhất 3.1
+- Working set (MB): Đầu 47.6, cuối 66.5, cao nhất 207.2
+- Private (MB): Đầu 58.8, cuối 75.8, cao nhất 228.7
+- Xu hướng Private: Trung bình 10% đầu 61.6 MB, 10% cuối 75.8 MB, chênh +14.2 MB trong 9.1 phút (+1.56 MB/phút)
+```
+
+Đọc thêm từng dòng của `monitor.csv` (PID 31608, khớp `node` trong ảnh Task Manager), giây tính từ mẫu đầu:
+
+| Giây | CPU `node.exe` một lõi (%) | Handle | CPU toàn máy (%) | Private (MB) |
+|---|---|---|---|---|
+| 179 | 2,5 | 266 | 2,7 | 73,0 |
+| 189 | 54,2 | 2.216 | 13,5 | 150,4 |
+| 204 | 62,2 | 2.217 | 12,9 | 155,3 |
+| 234 | 37,5 | 2.216 | 7,8 | 223,9 |
+| 239 | 26,5 | 2.211 | 7,1 | 226,9 |
+| 244 | 23,4 | 2.077 | 21,7 | 228,7 |
+| 249 | 29,9 | 952 | 63,5 | 227,2 |
+| 254 | 11,9 | 266 | 14,0 | 223,9 |
+| 319 | 2,2 | 266 | 2,9 | 83,9 |
+
+### Nhận xét
+
+- Trong 50 giây đầu của đỉnh, hệ thống trả 670 đến 1.010 request mỗi giây với p95 không quá 27 ms, cao hơn mức ổn định tối đa của Stress (khoảng 524 RPS ở 1200 thread). Giả thuyết: Lúc này các thread đỉnh mới đi những bước đầu của vòng (đăng ký, đăng nhập, xem hồ sơ) và bị think-time dàn ra; chưa đủ dữ kiện để coi đây là năng lực thật.
+- Từ khoảng giây 230 hệ thống sụp: p95 lên khoảng 3 giây (giây 230 đến 240, lỗi 0,13%), rồi từ giây 242 lỗi "Connection refused" dồn dập. Cùng lúc, số handle của `node.exe` giảm từ 2.211 xuống 952, tức nhiều kết nối bị đóng cùng lúc; CPU của `node.exe` chỉ 23 đến 30% một lõi. Giả thuyết: Khi response chậm, kết nối giữ sẵn (keep-alive) bị backend đóng, JMeter mở lại kết nối ồ ạt, hàng đợi kết nối của backend đầy nên từ chối; thread lỗi quay vòng không nghỉ nên thành cơn thử lại liên tục (CPU toàn máy 63,5% ở giây 249). Chưa có bằng chứng phía backend; để Task 2 xét.
+- Người dùng nền cũng bị ảnh hưởng: 624 lỗi "Connection refused" và p95 3,5 giây ở nhóm nền trong 20 giây cuối của đỉnh.
+- So với Stress: Bậc 2000 thread của Stress (tăng dần, ramp-up 30 giây) chỉ có 173 lỗi "Connection reset". Cùng 2000 thread nhưng dồn trong 10 giây thì có hơn 31.000 lỗi từ chối kết nối.
+- Hồi phục: Lỗi hết 1,2 giây sau khi nhóm đỉnh dừng; từ giây 280 nhóm nền có p95 9 ms (trước đỉnh 5 ms), từ giây 450 về 4 ms. Theo từng label của nhóm nền, p95 sau đỉnh (giây 280 đến 450) không cao hơn trước đỉnh (ví dụ `POST /api/checkout` 11 ms so với 18,5 ms); p95 tổng tăng từ 5 lên 8 đến 9 ms là do phân bố pha trộn giữa các label. Tiêu chí 1,2 lần p95 trước đỉnh (6 ms) là con số AI đề xuất (CH-workload-06); ở mức vài mili giây, tiêu chí này rất chặt.
+
 ## Ngưỡng endurance
 
 Từ Stress (Soak chưa chạy):
