@@ -31,6 +31,7 @@
 - [ ] `check_jmx.py check` không ERROR; WARN còn lại có giải thích.
 - [ ] Tên file và `testname` của TestPlan đúng quy ước, ngày lấy từ shell.
 - [ ] Mỗi request có assertion theo đặc tả; request ghi dữ liệu kiểm dữ liệu trả về.
+- [ ] Request có từ 2 assertion body trở lên thì gom vào một JSR223 Assertion (JSON Assertion qua che message của assertion fail sau nó).
 - [ ] Extractor có giá trị mặc định dễ nhận ra; request phụ thuộc có `startnextloop` hoặc assertion bắt giá trị mặc định.
 - [ ] Think-time đặt đúng chỗ (không nghỉ trước mọi request ngoài ý muốn).
 - [ ] Biến CSV và token cùng một tài khoản trong mọi vòng.
@@ -91,3 +92,6 @@
   - Bản AI ghi thời gian giữ nhưng mốc giây và tổng thời lượng lại gồm cả ramp-up (Spike: Giữ nền 480 giây trong khi tổng 8 phút; Stress: "giữ 120 giây mỗi bậc" trong khi mỗi bậc chỉ đủ tải 90 giây). `ThreadGroup.duration` tính từ lúc nhóm bắt đầu, gồm cả ramp-up (theo tài liệu JMeter): Ghi riêng cột `duration` của plan và thời gian giữ đủ tải.
   - Bản AI không ghi `Content-Type: application/json` cho các `POST`, coi đó là chi tiết của bước `plan`. Backend Express chỉ đọc body qua `bodyParser.json()`, thiếu header thì body rỗng. Ghi header từng request ngay ở `workload`.
   - Bản AI ghi token cho một số bước trong cột header, bước khác chỉ nhắc trong cột oracle. Dùng một cột Header cho mọi request.
+- 30/11/2026, bước `review` plan Load của W3 (EShop), chạy thử 2 thread:
+  - Mẫu JSON Assertion cũ của skill (mỗi trường một assertion) làm `.jtl` có `success` = `false` mà `failureMessage` trống: JSON Assertion qua để lại message `""` và JMeter chỉ ghi message khác `null` đầu tiên. Đã đổi sang một JSR223 Assertion mỗi request (`jmeter-patterns.md` mục 6). Cách bắt: Cố ý chạy thử không restart backend để login fail, xem cột `failureMessage`.
+  - Vòng bị cắt khi hết `duration` không sinh dòng TX; tỉ lệ lỗi hành trình tính trên dòng TX có trong `.jtl` (`jmeter-patterns.md` mục 8).

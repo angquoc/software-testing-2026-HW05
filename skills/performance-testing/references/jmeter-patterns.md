@@ -281,6 +281,34 @@ Trường JSON có giá trị (so với biến hoặc hằng từ đặc tả):
 
 `JSONVALIDATION` = `false`: Chỉ kiểm đường dẫn có tồn tại (ví dụ có `$.token`).
 
+**Cảnh báo (đã chạy thử 30/11/2026):** `.jtl` chỉ ghi message khác `null` **đầu tiên** của các assertion trong một mẫu (`SampleResult.getFirstAssertionFailureMessage`), không xét assertion đó qua hay fail. JSON Assertion khi qua để lại message `""`, nên một JSON Assertion qua đứng trước sẽ che message của assertion fail đứng sau: `.jtl` có `success` = `false` mà `failureMessage` trống. Response Assertion khi qua để lại `null`, không che. Vì vậy request cần kiểm nhiều trường thì dùng **một** JSR223 Assertion (Groovy) gom mọi trường, đặt sau Response Assertion mã trạng thái:
+
+```xml
+<JSR223Assertion guiclass="TestBeanGUI" testclass="JSR223Assertion" testname="Body: email, id">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="filename"></stringProp>
+  <stringProp name="cacheKey">true</stringProp>
+  <stringProp name="script">def err = []
+def j = null
+try { j = new groovy.json.JsonSlurper().parseText(prev.getResponseDataAsString()) } catch (Exception e) { }
+if (!(j instanceof Map)) {
+  err.add('body is not a JSON object: ' + prev.getResponseDataAsString().take(80))
+} else {
+  if (j.email != vars.get('email')) err.add('email=' + j.email + ' expected ' + vars.get('email'))
+  if (String.valueOf(j.id) != vars.get('user_id')) err.add('id=' + j.id + ' expected ' + vars.get('user_id'))
+}
+if (err) { AssertionResult.setFailure(true); AssertionResult.setFailureMessage(err.join('; ')) }</stringProp>
+</JSR223Assertion>
+<hashTree/>
+```
+
+- Chỉ đặt message khi fail; qua thì để nguyên `null`.
+- `cacheKey` = `true` để Groovy biên dịch một lần (quan trọng khi nhiều thread).
+- So trường số bằng `String.valueOf(...)` với biến (biến JMeter luôn là chuỗi).
+- Message chứa giá trị cụ thể nên mỗi giá trị thành một dòng trong bảng lỗi; khi tóm tắt gom theo phần đầu message.
+- JSON Assertion vẫn dùng được khi request chỉ có **một** assertion body.
+
 Thời gian (chỉ khi sinh viên chốt dùng, xem `rules.md` mục 2):
 
 ```xml
@@ -330,6 +358,12 @@ Gom các request của một bước nghiệp vụ để đo thời gian cả b�
 ```
 
 `parent` = `false`: `.jtl` có thêm một dòng cho transaction (responseMessage "Number of samples in transaction"), ngoài dòng của từng request. HTML report **không** cộng dòng này vào Total (đã đối chiếu); `summarize_jtl.py` mặc định cũng tách riêng. Phân tích mà cộng cả dòng transaction vào tổng số request là đếm trùng.
+
+Đã chạy thử thêm (30/11/2026, `startnextloop`, Flow Control Action làm think-time):
+
+- Bước lỗi giữa vòng: Vẫn có dòng TX, `success` = `false`, `responseMessage` "number of failing samples : 1", `failureMessage` trống (lý do nằm ở dòng request lỗi ngay trước trong cùng thread).
+- Thread group hết `duration` giữa vòng: **Không** có dòng TX cho vòng bị cắt, nên số dòng TX ít hơn số vòng đã bắt đầu.
+- Số mẫu con của TX gồm cả Flow Control Action; `includeTimers` = `false` thì thời gian TX không gồm thời gian nghỉ.
 
 ## 9. Khóa tài khoản
 
