@@ -7,10 +7,11 @@
 1. Plan đã review và commit; `check_jmx.py check` không ERROR.
 2. Hệ thống: Bật lại hoặc reset theo dự án; khóa tài khoản đã reset; ghi các bước đã làm (đề yêu cầu ghi bước reset giữa các lần chạy).
 3. Máy: Tắt ứng dụng nặng không cần thiết, cắm sạc, tắt chế độ ngủ; ghi lại ứng dụng còn mở.
-4. Resource monitor: Task Manager mở, thấy tiến trình backend (tab Details, cột CPU, Memory); khung hình có cả JMeter (hoặc cửa sổ lệnh JMeter) và Task Manager nếu đang quay video.
-5. Thư mục `<results>/<Kịch bản>/html` chưa có (JMeter cần thư mục trống).
-6. Bật `monitor_process.py` trong cửa sổ riêng **trước** JMeter, không dùng `--duration` (JMeter khởi động mất khoảng 10 giây); dừng bằng Ctrl+C sau khi JMeter in "end of run".
-7. Ghi giờ bắt đầu.
+4. Resource monitor: Task Manager mở, thấy tiến trình backend (tab Details, cột CPU, Memory); khung hình có cả JMeter (hoặc cửa sổ lệnh JMeter) và Task Manager.
+5. Video: Đọc dự án (`WORKFLOW.md`, đề) xem có bắt buộc quay lần chạy chính thức không. Bắt buộc thì nói rõ là **phải** bật quay trước khi chạy lệnh (quay lại sau nghĩa là phải chạy lại), không ghi "nếu muốn". Không rõ thì hỏi sinh viên.
+6. Thư mục `<results>/<Kịch bản>/html` chưa có (JMeter cần thư mục trống).
+7. Bật `monitor_process.py` trong cửa sổ riêng **trước** JMeter, không dùng `--duration` (JMeter khởi động mất khoảng 10 giây); dừng bằng Ctrl+C sau khi JMeter in "end of run".
+8. Ghi giờ bắt đầu.
 
 ## Lệnh
 
