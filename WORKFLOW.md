@@ -20,6 +20,7 @@ Sinh viên: Nguyễn Thị Ánh Ngọc, MSSV `23120061`. Workflow: W3 Khách m�
 
 - Tên plan `23120061_{Load|Stress|Spike|Soak}_{YYYYMMDD}.jmx`; `.jtl` nộp nguyên; video có giọng sinh viên; hardware report có hostname `LAPTOP-HH13KAN9` (khớp các bài trước).
 - Lần chạy chính thức do sinh viên chạy. AI không tạo, không sửa, không xóa file trong `results/`.
+- Video Task 1 bắt buộc (đề §6, §11): Mỗi lần chạy chính thức Load, Stress, Spike phải quay từ trước khi gõ lệnh JMeter tới khi in "end of run", JMeter và Task Manager cùng khung hình, giọng sinh viên tiếng Việt. Tổng tối thiểu 6 phút, được chia mỗi kịch bản một clip. Quên quay thì phải chạy lại.
 
 ### 1.4 Phiên điều phối và phiên làm bài
 
