@@ -155,7 +155,7 @@ Giả định của bản AI sau chạy thử:
 
 ## Stress
 
-Trạng thái: Đã sửa plan và dữ liệu sau lần chạy chính thức hỏng lúc 01:39 (mục "Lần chạy chính thức hỏng" bên dưới); chờ sinh viên chốt. Lần chốt trước (01/12/2026, giữ nguyên plan như bản AI) không còn hiệu lực.
+Trạng thái: Sinh viên đã chốt (01/12/2026) sau khi sửa plan và dữ liệu vì lần chạy chính thức hỏng lúc 01:39 (mục "Lần chạy chính thức hỏng" bên dưới). Lần chốt trước (giữ nguyên plan như bản AI) không còn hiệu lực.
 
 - Bản AI: `design/ai_raw/plan_stress.md` (2026-11-30 23:37), commit `780f47d`
 - Plan: `test-plans/23120061_Stress_20261130.jmx`
