@@ -27,6 +27,7 @@ VN_TZ = timezone(timedelta(hours=7))
 # Danh sách trắng: chỉ các phiên này thuộc HW05 (session id đầy đủ)
 SESSIONS = [
     "bcc9276a-f1bc-40dd-b257-c8ef5de3993f",  # 28/11/2026: đọc đề, file phân công nhóm, dựng khung HW05 (phiên điều phối)
+    "d7d13177-1bbc-4447-bd69-ac63deaa7cb8",  # 30/11/2026: dùng skill performance-testing làm Task 1 W3 (phiên làm bài)
 ]
 
 # Ghi chú của sinh viên cho từng phiên (8 ký tự đầu của session id), hiển thị dưới tiêu đề mỗi mục
