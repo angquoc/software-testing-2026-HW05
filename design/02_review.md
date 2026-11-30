@@ -93,3 +93,60 @@ Thay đổi hình thức không ghi vào bảng: Bản chốt chỉ chép 10 dò
 | Vị trí | Thay đổi | Loại | Nhóm lỗi | Vì sao AI sai / bỏ sót | Lý do hoặc căn cứ |
 |---|---|---|---|---|---|
 | Việc để bước sau, `review` | Thêm mục kiểm: Chạy non-GUI từ thư mục gốc, `jmeter.log` không có `FileNotFoundException`, mẫu đầu dùng email `w3u000001` | Thiếu | Dữ liệu / CSV | Giới hạn model: AI ghi quy tắc đường dẫn tính từ thư mục plan nhưng không đưa thành mục kiểm lúc chạy thử; `check_jmx.py check` chỉ kiểm tĩnh file có tồn tại | SV phát hiện khi đọc bản AI |
+
+## Load
+
+- Bản AI: `design/ai_raw/plan_load.md` (2026-11-30 13:50), commit `dc29d01`
+- Plan sau review: `test-plans/23120061_Load_20261130.jmx`
+- Cập nhật: 2026-11-30 14:08
+- Chạy thử: AI chạy theo yêu cầu của SV, non-GUI từ thư mục gốc dự án, ghi vào `_try/load/` (bị `.gitignore` chặn); backend `localhost:3000`
+
+### Quyết định đã chốt
+
+| Mã | Chọn | Nội dung |
+|---|---|---|
+| Transaction Controller (hỏi trước khi viết) | b | Một `TX W3 customer journey` bao cả 8 request, `includeTimers` = `false`, `parent` = `false` |
+| CH-plan-load-01 | a | Kiểm `name` = `${name}` ở `GET /api/users/me` |
+| Đề xuất sau chạy thử 2 | Đồng ý | Gộp kiểm tra body của mỗi request vào một JSR223 Assertion |
+
+### Các lần chạy thử
+
+| Lần | Backend trước khi chạy | Tham số | Kết quả | Dùng để |
+|---|---|---|---|---|
+| 1 | Vừa bật (DB seed lại) | 2 thread, ramp-up 2, duration 60 | 50 request, 0 lỗi; 5 dòng TX | Plan bản AI chạy được; kiểm CSV, kiểu số, UTF-8 |
+| 2 | Không restart (cố ý) | 2 thread, duration 30 | 34 request, 7 lỗi ở `POST /api/login`; `failureMessage` trống | Kiểm assertion có bắt lỗi email trùng không |
+| Gỡ lỗi | Không restart | 1 thread, duration 4, `.jtl` dạng XML có `assertion_results=all` | Assertion `User id matches registered id` báo "expected to be '21', but found '3'"; các JSON Assertion qua có message `""` | Tìm vì sao `failureMessage` trống |
+| 3 | Restart | 2 thread, ramp-up 2, duration 60 | 55 request, 0 lỗi; 6 dòng TX; `jmeter.log` không có lỗi | Plan sau sửa; assertion `name` tiếng Việt qua 8/8 |
+| 4 | Không restart (cố ý) | 2 thread, duration 20 | 25 request, 8 lỗi ở `POST /api/login`, `failureMessage` = `user.id=3 expected 11`, ... | Xác nhận `failureMessage` ghi đúng lý do sau sửa |
+
+Kiểm sau lần 1 (đọc `database.sqlite` chế độ chỉ đọc):
+
+- `jmeter.log` không có `FileNotFoundException`; mẫu đầu dùng `w3u000001@example.test`.
+- `name` và `shipping_address` (có dấu phẩy) lưu đúng tiếng Việt.
+- 6 đơn có `total_amount` kiểu `integer`, đúng giá × số lượng, kể cả đơn mua id 4 (6.000.000 × 3 = 18.000.000) và id 2 (28.000.000 × 2 = 56.000.000), là hai id trả `price` dạng chuỗi.
+- RPS 0,85 với 2 thread, tức 0,43 mỗi thread (ước tính ở `01_workload.md` mục 5: 0,44).
+
+Giả định của bản AI sau chạy thử:
+
+| Giả định | Kết quả | Bằng chứng |
+|---|---|---|
+| GĐ-01: Dòng TX vẫn được ghi khi một bước lỗi (`startnextloop`) và khi hết `duration` giữa vòng | Đúng một nửa. Bước lỗi: Có dòng TX `success` = `false`, `responseMessage` "number of failing samples : 1". Hết `duration` giữa vòng: Không có dòng TX nào | Lần 2, 4: Mỗi login lỗi có một dòng TX lỗi. Lần 1: 7 lần đăng ký, 5 dòng TX; 2 vòng cuối bị cắt không có dòng TX |
+| GĐ-02: JSON Assertion so trường số bằng dạng chuỗi | Đúng | Lần 1: Assertion `user.id`, `$.id`, `total_amount` qua |
+| GĐ-03: `__jexl3` trả số nguyên, lưu biến `total_amount` | Đúng | Lần 1: `total_amount` trong DB là `integer`; assertion bước 8 qua |
+| GĐ-04: `price` dạng chuỗi gửi đi thành số | Đúng | Lần 1: Đơn mua id 2, id 4 đúng tổng |
+| GĐ-05: CSV đọc dòng mới mỗi vòng, kể cả trong Transaction Controller | Đúng | Lần 1: Email `w3u000001` tới `w3u000007` theo thứ tự đăng ký |
+
+### Ghi chú cho bước `run` và phân tích
+
+- Dòng TX đếm 14 mẫu con: 8 request và 6 Flow Control Action của think-time. Thời gian của TX không gồm thời gian nghỉ (lần 3: Trung bình 117,7 ms).
+- Số dòng TX ít hơn số lần đăng ký, vì vòng bị cắt khi hết `duration` không sinh dòng TX. Tỉ lệ lỗi của hành trình tính trên các dòng TX có trong `.jtl`.
+- Dòng TX lỗi không có `failureMessage`; lý do nằm ở dòng request lỗi đứng ngay trước trong cùng thread.
+- `failureMessage` chứa id cụ thể (`user.id=3 expected 11`), nên bảng lỗi của `summarize_jtl.py` tách mỗi giá trị thành một dòng. Khi tải lớn có nhiều lỗi thì gom theo phần đầu message (ví dụ `user.id=`).
+- Trước mỗi lần chạy (thử hay chính thức) phải restart backend (CH-data-01): Lần 2 và 4 cho thấy không restart thì mọi login của email đã có đều fail.
+
+### Thay đổi so với bản AI
+
+| Vị trí | Thay đổi | Loại | Nhóm lỗi | Vì sao AI sai / bỏ sót | Lý do hoặc căn cứ |
+|---|---|---|---|---|---|
+| ★ Cả 8 request | 13 JSON Assertion (mỗi trường một assertion) → mỗi request một JSR223 Assertion (Groovy) kiểm cùng các trường, chỉ đặt message khi fail, báo riêng trường hợp body không phải JSON. Response Assertion mã 200 giữ nguyên, đứng trước | Sai | Assertion yếu / thiếu | Giới hạn model: AI không biết JMeter chỉ ghi vào `.jtl` message khác `null` đầu tiên của các assertion (`SampleResult.getFirstAssertionFailureMessage`), không xét assertion đó qua hay fail. JSON Assertion khi qua để lại message `""`, nên che message của assertion fail đứng sau: `.jtl` có `success` = `false` mà `failureMessage` trống | AI phát hiện khi chạy thử theo yêu cầu của SV (lần 2: 7 login lỗi, `failureMessage` trống). Xác nhận bằng `.jtl` XML của lần gỡ lỗi và `javap -c` trên `ApacheJMeter_core.jar`. Sau sửa, lần 4: `failureMessage` = `user.id=3 expected 11` |
+| `GET /api/users/me` | Thêm kiểm `name` = `${name}` | Quyết định của SV | Assertion yếu / thiếu | | CH-plan-load-01a. AI đề xuất để kiểm UTF-8 ở mọi vòng (FR-04 có trường Họ Tên). Lần 3: Qua 8/8 với tên tiếng Việt có dấu |

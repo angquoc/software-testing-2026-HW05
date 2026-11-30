@@ -108,23 +108,24 @@
               <intProp name="Assertion.test_type">8</intProp>
             </ResponseAssertion>
             <hashTree/>
-            <JSONPathAssertion guiclass="JSONPathAssertionGui" testclass="JSONPathAssertion" testname="Message registered (API spec 1.1)">
-              <stringProp name="JSON_PATH">$.message</stringProp>
-              <stringProp name="EXPECTED_VALUE">User registered successfully</stringProp>
-              <boolProp name="JSONVALIDATION">true</boolProp>
-              <boolProp name="EXPECT_NULL">false</boolProp>
-              <boolProp name="INVERT">false</boolProp>
-              <boolProp name="ISREGEX">false</boolProp>
-            </JSONPathAssertion>
-            <hashTree/>
-            <JSONPathAssertion guiclass="JSONPathAssertionGui" testclass="JSONPathAssertion" testname="Has id (API spec 1.1)">
-              <stringProp name="JSON_PATH">$.id</stringProp>
-              <stringProp name="EXPECTED_VALUE"></stringProp>
-              <boolProp name="JSONVALIDATION">false</boolProp>
-              <boolProp name="EXPECT_NULL">false</boolProp>
-              <boolProp name="INVERT">false</boolProp>
-              <boolProp name="ISREGEX">false</boolProp>
-            </JSONPathAssertion>
+            <JSR223Assertion guiclass="TestBeanGUI" testclass="JSR223Assertion" testname="Body: message, id (API spec 1.1)">
+              <stringProp name="scriptLanguage">groovy</stringProp>
+              <stringProp name="parameters"></stringProp>
+              <stringProp name="filename"></stringProp>
+              <stringProp name="cacheKey">true</stringProp>
+              <stringProp name="script">// One assertion per request: JMeter writes the first non-null assertion message to the .jtl
+// (SampleResult.getFirstAssertionFailureMessage), and a passing JSON Assertion leaves &quot;&quot;, hiding a later failure.
+def err = []
+def j = null
+try { j = new groovy.json.JsonSlurper().parseText(prev.getResponseDataAsString()) } catch (Exception e) { }
+if (!(j instanceof Map)) {
+  err.add(&apos;body is not a JSON object: &apos; + prev.getResponseDataAsString().take(80))
+} else {
+  if (j.message != &apos;User registered successfully&apos;) err.add(&apos;message=&apos; + j.message)
+  if (j.id == null) err.add(&apos;id missing&apos;)
+}
+if (err) { AssertionResult.setFailure(true); AssertionResult.setFailureMessage(err.join(&apos;; &apos;)) }</stringProp>
+            </JSR223Assertion>
             <hashTree/>
           </hashTree>
           <TestAction guiclass="TestActionGui" testclass="TestAction" testname="Think 1-3 s after register">
@@ -181,32 +182,23 @@
               <intProp name="Assertion.test_type">8</intProp>
             </ResponseAssertion>
             <hashTree/>
-            <JSONPathAssertion guiclass="JSONPathAssertionGui" testclass="JSONPathAssertion" testname="Has token (API spec 1.2)">
-              <stringProp name="JSON_PATH">$.token</stringProp>
-              <stringProp name="EXPECTED_VALUE"></stringProp>
-              <boolProp name="JSONVALIDATION">false</boolProp>
-              <boolProp name="EXPECT_NULL">false</boolProp>
-              <boolProp name="INVERT">false</boolProp>
-              <boolProp name="ISREGEX">false</boolProp>
-            </JSONPathAssertion>
-            <hashTree/>
-            <JSONPathAssertion guiclass="JSONPathAssertionGui" testclass="JSONPathAssertion" testname="User email matches CSV">
-              <stringProp name="JSON_PATH">$.user.email</stringProp>
-              <stringProp name="EXPECTED_VALUE">${email}</stringProp>
-              <boolProp name="JSONVALIDATION">true</boolProp>
-              <boolProp name="EXPECT_NULL">false</boolProp>
-              <boolProp name="INVERT">false</boolProp>
-              <boolProp name="ISREGEX">false</boolProp>
-            </JSONPathAssertion>
-            <hashTree/>
-            <JSONPathAssertion guiclass="JSONPathAssertionGui" testclass="JSONPathAssertion" testname="User id matches registered id">
-              <stringProp name="JSON_PATH">$.user.id</stringProp>
-              <stringProp name="EXPECTED_VALUE">${user_id}</stringProp>
-              <boolProp name="JSONVALIDATION">true</boolProp>
-              <boolProp name="EXPECT_NULL">false</boolProp>
-              <boolProp name="INVERT">false</boolProp>
-              <boolProp name="ISREGEX">false</boolProp>
-            </JSONPathAssertion>
+            <JSR223Assertion guiclass="TestBeanGUI" testclass="JSR223Assertion" testname="Body: token, user.email, user.id (API spec 1.2)">
+              <stringProp name="scriptLanguage">groovy</stringProp>
+              <stringProp name="parameters"></stringProp>
+              <stringProp name="filename"></stringProp>
+              <stringProp name="cacheKey">true</stringProp>
+              <stringProp name="script">def err = []
+def j = null
+try { j = new groovy.json.JsonSlurper().parseText(prev.getResponseDataAsString()) } catch (Exception e) { }
+if (!(j instanceof Map)) {
+  err.add(&apos;body is not a JSON object: &apos; + prev.getResponseDataAsString().take(80))
+} else {
+  if (!j.token) err.add(&apos;token missing&apos;)
+  if (String.valueOf(j.user?.email) != vars.get(&apos;email&apos;)) err.add(&apos;user.email=&apos; + j.user?.email + &apos; expected &apos; + vars.get(&apos;email&apos;))
+  if (String.valueOf(j.user?.id) != vars.get(&apos;user_id&apos;)) err.add(&apos;user.id=&apos; + j.user?.id + &apos; expected &apos; + vars.get(&apos;user_id&apos;))
+}
+if (err) { AssertionResult.setFailure(true); AssertionResult.setFailureMessage(err.join(&apos;; &apos;)) }</stringProp>
+            </JSR223Assertion>
             <hashTree/>
           </hashTree>
           <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="GET /api/users/me">
@@ -237,23 +229,23 @@
               <intProp name="Assertion.test_type">8</intProp>
             </ResponseAssertion>
             <hashTree/>
-            <JSONPathAssertion guiclass="JSONPathAssertionGui" testclass="JSONPathAssertion" testname="Profile id is own id (FR-04)">
-              <stringProp name="JSON_PATH">$.id</stringProp>
-              <stringProp name="EXPECTED_VALUE">${user_id}</stringProp>
-              <boolProp name="JSONVALIDATION">true</boolProp>
-              <boolProp name="EXPECT_NULL">false</boolProp>
-              <boolProp name="INVERT">false</boolProp>
-              <boolProp name="ISREGEX">false</boolProp>
-            </JSONPathAssertion>
-            <hashTree/>
-            <JSONPathAssertion guiclass="JSONPathAssertionGui" testclass="JSONPathAssertion" testname="Profile email matches CSV (FR-04)">
-              <stringProp name="JSON_PATH">$.email</stringProp>
-              <stringProp name="EXPECTED_VALUE">${email}</stringProp>
-              <boolProp name="JSONVALIDATION">true</boolProp>
-              <boolProp name="EXPECT_NULL">false</boolProp>
-              <boolProp name="INVERT">false</boolProp>
-              <boolProp name="ISREGEX">false</boolProp>
-            </JSONPathAssertion>
+            <JSR223Assertion guiclass="TestBeanGUI" testclass="JSR223Assertion" testname="Body: own id, email, name (FR-04)">
+              <stringProp name="scriptLanguage">groovy</stringProp>
+              <stringProp name="parameters"></stringProp>
+              <stringProp name="filename"></stringProp>
+              <stringProp name="cacheKey">true</stringProp>
+              <stringProp name="script">def err = []
+def j = null
+try { j = new groovy.json.JsonSlurper().parseText(prev.getResponseDataAsString()) } catch (Exception e) { }
+if (!(j instanceof Map)) {
+  err.add(&apos;body is not a JSON object: &apos; + prev.getResponseDataAsString().take(80))
+} else {
+  if (String.valueOf(j.id) != vars.get(&apos;user_id&apos;)) err.add(&apos;id=&apos; + j.id + &apos; expected &apos; + vars.get(&apos;user_id&apos;))
+  if (j.email != vars.get(&apos;email&apos;)) err.add(&apos;email=&apos; + j.email + &apos; expected &apos; + vars.get(&apos;email&apos;))
+  if (j.name != vars.get(&apos;name&apos;)) err.add(&apos;name=&apos; + j.name + &apos; expected &apos; + vars.get(&apos;name&apos;))
+}
+if (err) { AssertionResult.setFailure(true); AssertionResult.setFailureMessage(err.join(&apos;; &apos;)) }</stringProp>
+            </JSR223Assertion>
             <hashTree/>
           </hashTree>
           <TestAction guiclass="TestActionGui" testclass="TestAction" testname="Think 2-5 s after profile">
@@ -287,32 +279,23 @@
               <intProp name="Assertion.test_type">8</intProp>
             </ResponseAssertion>
             <hashTree/>
-            <JSONPathAssertion guiclass="JSONPathAssertionGui" testclass="JSONPathAssertion" testname="Product id matches view_id">
-              <stringProp name="JSON_PATH">$.id</stringProp>
-              <stringProp name="EXPECTED_VALUE">${view_id}</stringProp>
-              <boolProp name="JSONVALIDATION">true</boolProp>
-              <boolProp name="EXPECT_NULL">false</boolProp>
-              <boolProp name="INVERT">false</boolProp>
-              <boolProp name="ISREGEX">false</boolProp>
-            </JSONPathAssertion>
-            <hashTree/>
-            <JSONPathAssertion guiclass="JSONPathAssertionGui" testclass="JSONPathAssertion" testname="Has name (FR-06)">
-              <stringProp name="JSON_PATH">$.name</stringProp>
-              <stringProp name="EXPECTED_VALUE"></stringProp>
-              <boolProp name="JSONVALIDATION">false</boolProp>
-              <boolProp name="EXPECT_NULL">false</boolProp>
-              <boolProp name="INVERT">false</boolProp>
-              <boolProp name="ISREGEX">false</boolProp>
-            </JSONPathAssertion>
-            <hashTree/>
-            <JSONPathAssertion guiclass="JSONPathAssertionGui" testclass="JSONPathAssertion" testname="Has price (FR-06)">
-              <stringProp name="JSON_PATH">$.price</stringProp>
-              <stringProp name="EXPECTED_VALUE"></stringProp>
-              <boolProp name="JSONVALIDATION">false</boolProp>
-              <boolProp name="EXPECT_NULL">false</boolProp>
-              <boolProp name="INVERT">false</boolProp>
-              <boolProp name="ISREGEX">false</boolProp>
-            </JSONPathAssertion>
+            <JSR223Assertion guiclass="TestBeanGUI" testclass="JSR223Assertion" testname="Body: id = view_id, name, price (FR-06)">
+              <stringProp name="scriptLanguage">groovy</stringProp>
+              <stringProp name="parameters"></stringProp>
+              <stringProp name="filename"></stringProp>
+              <stringProp name="cacheKey">true</stringProp>
+              <stringProp name="script">def err = []
+def j = null
+try { j = new groovy.json.JsonSlurper().parseText(prev.getResponseDataAsString()) } catch (Exception e) { }
+if (!(j instanceof Map)) {
+  err.add(&apos;body is not a JSON object: &apos; + prev.getResponseDataAsString().take(80))
+} else {
+  if (String.valueOf(j.id) != vars.get(&apos;view_id&apos;)) err.add(&apos;id=&apos; + j.id + &apos; expected &apos; + vars.get(&apos;view_id&apos;))
+  if (j.name == null) err.add(&apos;name missing&apos;)
+  if (j.price == null) err.add(&apos;price missing&apos;)
+}
+if (err) { AssertionResult.setFailure(true); AssertionResult.setFailureMessage(err.join(&apos;; &apos;)) }</stringProp>
+            </JSR223Assertion>
             <hashTree/>
           </hashTree>
           <TestAction guiclass="TestActionGui" testclass="TestAction" testname="Think 2-5 s after first product">
@@ -360,32 +343,23 @@
               <intProp name="Assertion.test_type">8</intProp>
             </ResponseAssertion>
             <hashTree/>
-            <JSONPathAssertion guiclass="JSONPathAssertionGui" testclass="JSONPathAssertion" testname="Product id matches buy_id">
-              <stringProp name="JSON_PATH">$.id</stringProp>
-              <stringProp name="EXPECTED_VALUE">${buy_id}</stringProp>
-              <boolProp name="JSONVALIDATION">true</boolProp>
-              <boolProp name="EXPECT_NULL">false</boolProp>
-              <boolProp name="INVERT">false</boolProp>
-              <boolProp name="ISREGEX">false</boolProp>
-            </JSONPathAssertion>
-            <hashTree/>
-            <JSONPathAssertion guiclass="JSONPathAssertionGui" testclass="JSONPathAssertion" testname="Has name (FR-06)">
-              <stringProp name="JSON_PATH">$.name</stringProp>
-              <stringProp name="EXPECTED_VALUE"></stringProp>
-              <boolProp name="JSONVALIDATION">false</boolProp>
-              <boolProp name="EXPECT_NULL">false</boolProp>
-              <boolProp name="INVERT">false</boolProp>
-              <boolProp name="ISREGEX">false</boolProp>
-            </JSONPathAssertion>
-            <hashTree/>
-            <JSONPathAssertion guiclass="JSONPathAssertionGui" testclass="JSONPathAssertion" testname="Has price (FR-06)">
-              <stringProp name="JSON_PATH">$.price</stringProp>
-              <stringProp name="EXPECTED_VALUE"></stringProp>
-              <boolProp name="JSONVALIDATION">false</boolProp>
-              <boolProp name="EXPECT_NULL">false</boolProp>
-              <boolProp name="INVERT">false</boolProp>
-              <boolProp name="ISREGEX">false</boolProp>
-            </JSONPathAssertion>
+            <JSR223Assertion guiclass="TestBeanGUI" testclass="JSR223Assertion" testname="Body: id = buy_id, name, price (FR-06)">
+              <stringProp name="scriptLanguage">groovy</stringProp>
+              <stringProp name="parameters"></stringProp>
+              <stringProp name="filename"></stringProp>
+              <stringProp name="cacheKey">true</stringProp>
+              <stringProp name="script">def err = []
+def j = null
+try { j = new groovy.json.JsonSlurper().parseText(prev.getResponseDataAsString()) } catch (Exception e) { }
+if (!(j instanceof Map)) {
+  err.add(&apos;body is not a JSON object: &apos; + prev.getResponseDataAsString().take(80))
+} else {
+  if (String.valueOf(j.id) != vars.get(&apos;buy_id&apos;)) err.add(&apos;id=&apos; + j.id + &apos; expected &apos; + vars.get(&apos;buy_id&apos;))
+  if (j.name == null) err.add(&apos;name missing&apos;)
+  if (j.price == null) err.add(&apos;price missing&apos;)
+}
+if (err) { AssertionResult.setFailure(true); AssertionResult.setFailureMessage(err.join(&apos;; &apos;)) }</stringProp>
+            </JSR223Assertion>
             <hashTree/>
           </hashTree>
           <TestAction guiclass="TestActionGui" testclass="TestAction" testname="Think 2-5 s after second product">
@@ -439,14 +413,21 @@
               <intProp name="Assertion.test_type">8</intProp>
             </ResponseAssertion>
             <hashTree/>
-            <JSONPathAssertion guiclass="JSONPathAssertionGui" testclass="JSONPathAssertion" testname="Has message (CH-workload-05)">
-              <stringProp name="JSON_PATH">$.message</stringProp>
-              <stringProp name="EXPECTED_VALUE"></stringProp>
-              <boolProp name="JSONVALIDATION">false</boolProp>
-              <boolProp name="EXPECT_NULL">false</boolProp>
-              <boolProp name="INVERT">false</boolProp>
-              <boolProp name="ISREGEX">false</boolProp>
-            </JSONPathAssertion>
+            <JSR223Assertion guiclass="TestBeanGUI" testclass="JSR223Assertion" testname="Body: message (CH-workload-05)">
+              <stringProp name="scriptLanguage">groovy</stringProp>
+              <stringProp name="parameters"></stringProp>
+              <stringProp name="filename"></stringProp>
+              <stringProp name="cacheKey">true</stringProp>
+              <stringProp name="script">def err = []
+def j = null
+try { j = new groovy.json.JsonSlurper().parseText(prev.getResponseDataAsString()) } catch (Exception e) { }
+if (!(j instanceof Map)) {
+  err.add(&apos;body is not a JSON object: &apos; + prev.getResponseDataAsString().take(80))
+} else {
+  if (j.message == null) err.add(&apos;message missing&apos;)
+}
+if (err) { AssertionResult.setFailure(true); AssertionResult.setFailureMessage(err.join(&apos;; &apos;)) }</stringProp>
+            </JSR223Assertion>
             <hashTree/>
           </hashTree>
           <TestAction guiclass="TestActionGui" testclass="TestAction" testname="Think 2-5 s after cart">
@@ -507,14 +488,21 @@
               <intProp name="Assertion.test_type">8</intProp>
             </ResponseAssertion>
             <hashTree/>
-            <JSONPathAssertion guiclass="JSONPathAssertionGui" testclass="JSONPathAssertion" testname="Has orderId (code behaviour, correlation only)">
-              <stringProp name="JSON_PATH">$.orderId</stringProp>
-              <stringProp name="EXPECTED_VALUE"></stringProp>
-              <boolProp name="JSONVALIDATION">false</boolProp>
-              <boolProp name="EXPECT_NULL">false</boolProp>
-              <boolProp name="INVERT">false</boolProp>
-              <boolProp name="ISREGEX">false</boolProp>
-            </JSONPathAssertion>
+            <JSR223Assertion guiclass="TestBeanGUI" testclass="JSR223Assertion" testname="Body: orderId (code behaviour, correlation only)">
+              <stringProp name="scriptLanguage">groovy</stringProp>
+              <stringProp name="parameters"></stringProp>
+              <stringProp name="filename"></stringProp>
+              <stringProp name="cacheKey">true</stringProp>
+              <stringProp name="script">def err = []
+def j = null
+try { j = new groovy.json.JsonSlurper().parseText(prev.getResponseDataAsString()) } catch (Exception e) { }
+if (!(j instanceof Map)) {
+  err.add(&apos;body is not a JSON object: &apos; + prev.getResponseDataAsString().take(80))
+} else {
+  if (j.orderId == null) err.add(&apos;orderId missing&apos;)
+}
+if (err) { AssertionResult.setFailure(true); AssertionResult.setFailureMessage(err.join(&apos;; &apos;)) }</stringProp>
+            </JSR223Assertion>
             <hashTree/>
           </hashTree>
           <TestAction guiclass="TestActionGui" testclass="TestAction" testname="Think 1-3 s after checkout">
@@ -557,41 +545,24 @@
               <intProp name="Assertion.test_type">8</intProp>
             </ResponseAssertion>
             <hashTree/>
-            <JSONPathAssertion guiclass="JSONPathAssertionGui" testclass="JSONPathAssertion" testname="Order id matches order_id">
-              <stringProp name="JSON_PATH">$.id</stringProp>
-              <stringProp name="EXPECTED_VALUE">${order_id}</stringProp>
-              <boolProp name="JSONVALIDATION">true</boolProp>
-              <boolProp name="EXPECT_NULL">false</boolProp>
-              <boolProp name="INVERT">false</boolProp>
-              <boolProp name="ISREGEX">false</boolProp>
-            </JSONPathAssertion>
-            <hashTree/>
-            <JSONPathAssertion guiclass="JSONPathAssertionGui" testclass="JSONPathAssertion" testname="Order belongs to user (FR-11)">
-              <stringProp name="JSON_PATH">$.user_id</stringProp>
-              <stringProp name="EXPECTED_VALUE">${user_id}</stringProp>
-              <boolProp name="JSONVALIDATION">true</boolProp>
-              <boolProp name="EXPECT_NULL">false</boolProp>
-              <boolProp name="INVERT">false</boolProp>
-              <boolProp name="ISREGEX">false</boolProp>
-            </JSONPathAssertion>
-            <hashTree/>
-            <JSONPathAssertion guiclass="JSONPathAssertionGui" testclass="JSONPathAssertion" testname="Total equals price x quantity (FR-08)">
-              <stringProp name="JSON_PATH">$.total_amount</stringProp>
-              <stringProp name="EXPECTED_VALUE">${total_amount}</stringProp>
-              <boolProp name="JSONVALIDATION">true</boolProp>
-              <boolProp name="EXPECT_NULL">false</boolProp>
-              <boolProp name="INVERT">false</boolProp>
-              <boolProp name="ISREGEX">false</boolProp>
-            </JSONPathAssertion>
-            <hashTree/>
-            <JSONPathAssertion guiclass="JSONPathAssertionGui" testclass="JSONPathAssertion" testname="New order is pending (FR-10)">
-              <stringProp name="JSON_PATH">$.status</stringProp>
-              <stringProp name="EXPECTED_VALUE">pending</stringProp>
-              <boolProp name="JSONVALIDATION">true</boolProp>
-              <boolProp name="EXPECT_NULL">false</boolProp>
-              <boolProp name="INVERT">false</boolProp>
-              <boolProp name="ISREGEX">false</boolProp>
-            </JSONPathAssertion>
+            <JSR223Assertion guiclass="TestBeanGUI" testclass="JSR223Assertion" testname="Body: id, user_id, total_amount, status (FR-08, FR-10, FR-11)">
+              <stringProp name="scriptLanguage">groovy</stringProp>
+              <stringProp name="parameters"></stringProp>
+              <stringProp name="filename"></stringProp>
+              <stringProp name="cacheKey">true</stringProp>
+              <stringProp name="script">def err = []
+def j = null
+try { j = new groovy.json.JsonSlurper().parseText(prev.getResponseDataAsString()) } catch (Exception e) { }
+if (!(j instanceof Map)) {
+  err.add(&apos;body is not a JSON object: &apos; + prev.getResponseDataAsString().take(80))
+} else {
+  if (String.valueOf(j.id) != vars.get(&apos;order_id&apos;)) err.add(&apos;id=&apos; + j.id + &apos; expected &apos; + vars.get(&apos;order_id&apos;))
+  if (String.valueOf(j.user_id) != vars.get(&apos;user_id&apos;)) err.add(&apos;user_id=&apos; + j.user_id + &apos; expected &apos; + vars.get(&apos;user_id&apos;))
+  if (String.valueOf(j.total_amount) != vars.get(&apos;total_amount&apos;)) err.add(&apos;total_amount=&apos; + j.total_amount + &apos; expected &apos; + vars.get(&apos;total_amount&apos;))
+  if (j.status != &apos;pending&apos;) err.add(&apos;status=&apos; + j.status + &apos; expected pending&apos;)
+}
+if (err) { AssertionResult.setFailure(true); AssertionResult.setFailureMessage(err.join(&apos;; &apos;)) }</stringProp>
+            </JSR223Assertion>
             <hashTree/>
           </hashTree>
         </hashTree>
