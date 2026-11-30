@@ -76,6 +76,8 @@ Cả hai `fileEncoding` UTF-8. Đường dẫn tương đối tính từ thư m�
 
 50.000 dòng đủ cho mọi kịch bản: Load khoảng 2.000 vòng, Stress khoảng 20.000, Spike khoảng 3.000, Soak ở 800 thread khoảng 42.000 (còn dư khoảng 19%). Mỗi lần chạy restart backend và đọc lại từ dòng đầu, nên không cộng dồn.
 
+Cập nhật 2026-12-01: `users.csv` tăng lên 200.000 dòng (50.000 dòng đầu không đổi), thêm `users_recovery.csv` 20.000 dòng cho nhóm Recovery của plan Stress, và trong plan Stress `users.csv` đặt ở 5 thread group của các bậc thay vì cấp Test Plan. Lý do và bằng chứng ở mục Stress, bảng "Thay đổi so với bản AI".
+
 ### Dữ liệu cần có trước khi chạy
 
 - Backend vừa restart (cả chạy thử lẫn chạy chính thức): 5 sản phẩm id 1 đến 5, bảng `users` chỉ có 2 tài khoản seed.
@@ -153,11 +155,11 @@ Giả định của bản AI sau chạy thử:
 
 ## Stress
 
-Trạng thái: Sinh viên đã chốt (01/12/2026): Giữ nguyên plan như bản AI, không sửa.
+Trạng thái: Đã sửa plan và dữ liệu sau lần chạy chính thức hỏng lúc 01:39 (mục "Lần chạy chính thức hỏng" bên dưới); chờ sinh viên chốt. Lần chốt trước (01/12/2026, giữ nguyên plan như bản AI) không còn hiệu lực.
 
 - Bản AI: `design/ai_raw/plan_stress.md` (2026-11-30 23:37), commit `780f47d`
 - Plan: `test-plans/23120061_Stress_20261130.jmx`
-- Cập nhật: 2026-12-01 00:28
+- Cập nhật: 2026-12-01 02:01
 - Chạy thử: AI chạy theo yêu cầu của SV, non-GUI từ thư mục gốc dự án, ghi vào `_try/stress/`; backend `localhost:3000` vừa bật lại (DB seed lại: 2 tài khoản, 0 đơn)
 - Kiểm tĩnh: `check_jmx.py check` (bản đã sửa ở commit `36edfb8`, lần theo Module Controller) cho 0 ERROR, 0 WARN; Module Controller trỏ tới `W3 customer journey (fragment)`
 
@@ -168,6 +170,7 @@ Trạng thái: Sinh viên đã chốt (01/12/2026): Giữ nguyên plan như bả
 | Hỏi trước khi viết, câu 1 | b | Workflow đặt trong Test Fragment, 6 thread group gọi bằng Module Controller |
 | Hỏi trước khi viết, câu 2 | Mang hết | Giữ mọi sửa của plan Load (JSR223 Assertion mỗi request, kiểm `name`) |
 | Tải của lần chạy chính thức | `-Jstep_threads=400` | 5 bậc 400 / 800 / 1200 / 1600 / 2000 thread để tìm được điểm gãy thực sự (lần Load: 100 thread chỉ dùng tối đa 5,6% một lõi CPU, `03_results.md`). Theo `01_workload.md` mục 5, tăng tải bằng `-J` không phải sửa plan. Ước tính khi chưa quá tải: Khoảng 308.000 mẫu, khoảng 38.500 vòng (dưới 50.000 dòng `users.csv`), `.jtl` khoảng 45 MB |
+| Sửa sau lần chạy chính thức hỏng (01:39) | Đồng ý cả 4 ý | 1. Recovery dùng file tài khoản riêng `users_recovery.csv` (email `w3r...`) sinh bằng `gen_data.py`. 2. `users.csv` chuyển từ cấp Test Plan xuống 5 thread group của các bậc, vẫn `shareMode.all` để dùng chung một con trỏ. 3. `users.csv` tăng lên 200.000 dòng. 4. Chạy thử lại kiểu lần kiểm heap (`step_threads=400`, `step_len=3`), kiểm Recovery có mẫu |
 | Kiểm heap trước khi chạy chính thức | Chạy thử `step_threads=400`, `step_len=3` | Xác nhận JMeter heap 1 GB không bị `OutOfMemoryError` ở 2000 thread (GĐ-06). Lệnh đề xuất của AI: `jmeter -n -t test-plans/23120061_Stress_20261130.jmx -Jstep_threads=400 -Jstep_len=3 -Jstep_rampup=1 -Jrecovery_rampup=1 -Jrecovery_gap=2 -Jrecovery_duration=5 -l _try/stress/heap.jtl -j _try/stress/heap.log`; thêm `-Jstep_rampup=1` vì ramp-up mặc định 30 giây dài hơn mỗi bậc 3 giây, nhiều thread sẽ không kịp khởi động. Restart backend sau lần chạy thử này, trước lần chính thức |
 
 ### Lần chạy thử
@@ -176,6 +179,17 @@ Trạng thái: Sinh viên đã chốt (01/12/2026): Giữ nguyên plan như bả
 |---|---|---|
 | 1 | `-Jstep_threads=2 -Jstep_rampup=2 -Jstep_len=10 -Jrecovery_threads=2 -Jrecovery_rampup=2 -Jrecovery_gap=5 -Jrecovery_duration=10` | 150 request, 0 lỗi, 64,8 giây; `jmeter.log` không có ERROR, WARN hay Exception |
 | Kiểm heap (2026-12-01 01:01) | Lệnh đề xuất ở bảng Quyết định, thêm `JVM_ARGS="-Xlog:gc:file=_try/stress/heap_gc.log"`; backend vừa bật lại | 8.263 request trong 25 giây, đã khởi động đủ 2.000 thread của 5 bậc (`Thread started` trong `heap.log`) nhưng cùng lúc chạy tối đa 1.532 thread (cột `allThreads`): Mỗi nhóm bắt đầu chậm hơn nhóm trước khoảng 0,5 giây nên các bậc 3 giây không chồng hết lên nhau. Không có `OutOfMemoryError` trong `heap.log`; log GC: 20 lần dọn rác (`GC(0)` tới `GC(19)`), heap cao nhất 623 MB trước khi dọn trên giới hạn 1.024 MB. 77 lỗi, đều ở `POST /api/register`, đều là `Non HTTP response code: org.apache.http.conn.HttpHostConnectException` ("Connection refused"), đều thuộc `Stress step 1` và trong 0,88 giây đầu, khi 400 thread mở kết nối gần như cùng lúc (`step_rampup=1`); sau đó 0 lỗi. CPU của `node.exe` cao nhất 79,9% một lõi (`monitor_process.py`, đo mỗi 2 giây) |
+| 2, sau khi sửa CSV (2026-12-01 02:00) | Như lần kiểm heap, không có `JVM_ARGS`; backend vừa bật lại; plan đã sửa, `users.csv` 200.000 dòng, `users_recovery.csv` 20.000 dòng | 8.698 dòng, 0 lỗi, không có "End of file" trong `try2.log`; tối đa 1.586 thread cùng lúc. Recovery có 321 dòng từ giây 17,6 tới 22,6 (thiết kế: `delay` 17, duration 5), 100 lần đăng ký. DB sau chạy: 2.000 email `w3u000001` tới `w3u002000` liền nhau, không trùng (5 bậc dùng chung một con trỏ); 100 email `w3r000001` tới `w3r000100`; 0 dòng có email là `email` (dòng tiêu đề không bị đọc như dữ liệu). Không có dòng TX vì mỗi bậc 3 giây ngắn hơn một vòng |
+
+### Lần chạy chính thức hỏng (2026-12-01 01:39)
+
+Chạy với `-Jstep_threads=400`, plan bản AI. Kết quả đã được dời (phiên điều phối dời, sinh viên cho phép; không sửa nội dung) sang `results/Stress_failed_run1/` để `results/Stress/` trống cho lần chạy lại. Số liệu đọc từ `23120061_Stress_20261130.jtl` và `jmeter.log`:
+
+- Mẫu đầu 01:39:57, mẫu cuối kết thúc 01:49:57 (600,7 giây). Nhóm Recovery có 0 dòng.
+- Tới giây 570 (bậc 2.000 thread) không có lỗi đăng ký nào; đã dùng khoảng 30.700 dòng `users.csv` (30.710 lần `POST /api/register`).
+- Giây 570 tới 580: 14.978 lần `POST /api/register`, 14.027 lần lỗi `HttpHostConnectException` ("Connection refused"), tức khoảng 1.500 dòng mỗi giây. Request lỗi bỏ phần còn lại của vòng, kể cả think-time (`startnextloop`), nên thread quay vòng gần như liên tục.
+- `jmeter.log` dòng 2149 trở đi, lúc 01:49:38: "End of file:../data/users.csv detected for CSV DataSet:users.csv configured with stopThread:true, recycle:false"; thread của cả 5 bậc dừng. Recovery dùng cùng file ở cấp Test Plan nên cũng không chạy được.
+- Lần này đã chạm điểm gãy (từ chối kết nối ở 2.000 thread) nhưng không đo được hồi phục, nên phải chạy lại sau khi sửa.
 
 Thời điểm theo thread group (giây tính từ mẫu đầu tiên, đọc từ `_try/stress/try1.jtl`):
 
@@ -196,7 +210,7 @@ Giả định của bản AI sau chạy thử:
 | GĐ-02: Test Fragment không tự chạy | Đúng | Mọi dòng trong `.jtl` thuộc một trong 6 thread group |
 | GĐ-03: `__jexl3` lồng `__P` trong `delay`, `duration` tính đúng | Đúng | Bảng thời điểm ở trên: Mẫu đầu đúng `delay`, mọi bậc dừng trước giây 50, Recovery từ 54,9 tới 64,8 |
 | GĐ-04: Khối TX chạy như ở plan Load | Đúng | 0 lỗi ở cả 8 label; 12 dòng TX, 0 lỗi |
-| GĐ-05: CSV dùng chung cho 6 nhóm, email không lặp | Đúng | DB sau chạy thử: 24 tài khoản `w3u000001` tới `w3u000024`, 24 email khác nhau, bằng số lần `POST /api/register` |
+| GĐ-05: CSV dùng chung cho 6 nhóm, email không lặp | Đúng về kỹ thuật, nhưng chính cách dùng chung này làm hỏng lần chạy chính thức (bảng thay đổi) | DB sau chạy thử 1: 24 tài khoản `w3u000001` tới `w3u000024`, 24 email khác nhau, bằng số lần `POST /api/register` |
 | GĐ-06: 1000 thread nằm trong heap 1 GB | Đúng, kiểm tới 1.532 thread chạy cùng lúc (2.000 thread đã tạo) | Lần kiểm heap: Heap cao nhất 623 MB trên 1.024 MB, không có `OutOfMemoryError`. Lần chính thức mỗi bậc 120 giây nên sẽ có đủ 2.000 thread cùng lúc; xem lại `jmeter.log` sau khi chạy |
 
 ### Ghi chú cho bước `run` và phân tích
@@ -208,7 +222,9 @@ Giả định của bản AI sau chạy thử:
 
 ### Thay đổi so với bản AI
 
-Chạy thử không cho thấy lỗi nào của plan; AI đề xuất không sửa, sinh viên chốt không sửa. Plan giống bản AI (`check_jmx.py same design/ai_raw/plan_stress.md`).
+Chạy thử 1 và lần kiểm heap không cho thấy lỗi nào; lỗi chỉ lộ ra ở lần chạy chính thức 01:39. Sau khi sửa, `check_jmx.py check` cho 0 ERROR, 0 WARN.
 
 | Vị trí | Thay đổi | Loại | Nhóm lỗi | Vì sao AI sai / bỏ sót | Lý do hoặc căn cứ |
 |---|---|---|---|---|---|
+| ★ CSV Data Set của plan Stress | `users.csv` ở cấp Test Plan, dùng chung cho 5 bậc và Recovery → `users.csv` đặt trong từng thread group của 5 bậc (vẫn `shareMode.all`, chung một con trỏ); Recovery đọc `users_recovery.csv` riêng | Sai | Dữ liệu / CSV | Giới hạn model: AI giữ cách đặt CSV của plan Load (một thread group) mà không xét Recovery chạy sau cùng và dùng cùng file: Hết file ở các bậc thì Recovery không còn dòng. Chạy thử 1 và lần kiểm heap quá ngắn để hết file nên bước `review` cũng không thấy | SV phát hiện sau lần chạy chính thức 01:39 (Recovery 0 dòng). AI kiểm lại: `jmeter.log` báo "End of file:../data/users.csv" lúc 01:49:38, `.jtl` không có dòng `Recovery`. Sau sửa, chạy thử 2: Recovery 321 dòng, 100 email `w3r...` |
+| ★ `data/users.csv`, `data/gen_data.py` | `users.csv` 50.000 → 200.000 dòng (50.000 dòng đầu và `products.csv` giữ nguyên MD5, nên lần Load chính thức vẫn tái lập được); thêm `users_recovery.csv` 20.000 dòng, email `w3r000001` tới `w3r020000` | Thiếu | Dữ liệu / CSV | Giới hạn model: AI tính số dòng theo tốc độ khi không có lỗi (khoảng 38.500 vòng ở `step_threads=400`). Không tính rằng khi backend từ chối kết nối, request lỗi bỏ cả phần còn lại của vòng và think-time nên thread quay vòng rất nhanh. Lần kiểm heap đã thấy "Connection refused" nhưng AI không nối lỗi này với số dòng CSV | SV phát hiện sau lần chạy chính thức 01:39. Căn cứ: `.jtl` giây 570 tới 580 có 14.978 lần đăng ký, 14.027 lỗi (khoảng 1.500 dòng mỗi giây); tới giây 570 mới dùng khoảng 31.800 dòng. 200.000 dòng đủ cho khoảng 110 giây toàn lỗi ở tốc độ đó, ngoài phần dùng khi không lỗi |
