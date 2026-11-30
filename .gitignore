@@ -12,8 +12,8 @@ HW05_chon_workflow/
 prompt_log.md
 prompt_log.pdf
 
-# Log của chính JMeter (khác file kết quả .jtl)
-jmeter.log
+# Log JMeter GUI tạo khi mở từ thư mục gốc; log của lần chạy chính thức nằm trong results/ và được commit
+/jmeter.log
 
 # File tạm của Word / Excel khi đang mở
 ~$*
