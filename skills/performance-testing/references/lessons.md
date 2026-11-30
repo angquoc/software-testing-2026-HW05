@@ -15,6 +15,8 @@
 - [ ] Ngưỡng có căn cứ; ngưỡng tự đề xuất có câu hỏi mở.
 - [ ] Listener của các plan khác loại nhau.
 - [ ] Ghi rủi ro chạy chung máy và dữ liệu tích lũy trong lúc chạy.
+- [ ] Mỗi request ghi đủ header cần gửi (token, `Content-Type` của body), không để bước `plan` tự đoán.
+- [ ] Bảng tham số tách ramp-up, thời gian giữ đủ tải và giá trị `duration` đặt vào plan; mốc giây của từng pha cộng lại khớp tổng.
 
 ### `data`
 
@@ -85,3 +87,7 @@
   - CSV đọc dòng mới ở mỗi vòng lặp; request trong Once Only Controller chỉ chạy ở vòng 1.
   - HTML report không cộng dòng mẫu cha của Transaction Controller vào Total. `summarize_jtl.py` (percentile cách "weibull" của numpy) khớp `statistics.json` ở mọi label và Total.
   - JMeter mất khoảng 10 giây từ lúc gọi lệnh tới mẫu đầu tiên; `monitor_process.py --duration 12` bật cùng lúc đã dừng trước khi test chạy.
+- 30/11/2026, bước `workload` của workflow W3 (EShop), SV review bản AI:
+  - Bản AI ghi thời gian giữ nhưng mốc giây và tổng thời lượng lại gồm cả ramp-up (Spike: Giữ nền 480 giây trong khi tổng 8 phút; Stress: "giữ 120 giây mỗi bậc" trong khi mỗi bậc chỉ đủ tải 90 giây). `ThreadGroup.duration` tính từ lúc nhóm bắt đầu, gồm cả ramp-up (theo tài liệu JMeter): Ghi riêng cột `duration` của plan và thời gian giữ đủ tải.
+  - Bản AI không ghi `Content-Type: application/json` cho các `POST`, coi đó là chi tiết của bước `plan`. Backend Express chỉ đọc body qua `bodyParser.json()`, thiếu header thì body rỗng. Ghi header từng request ngay ở `workload`.
+  - Bản AI ghi token cho một số bước trong cột header, bước khác chỉ nhắc trong cột oracle. Dùng một cột Header cho mọi request.
