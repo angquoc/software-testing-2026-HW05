@@ -82,7 +82,7 @@ Trước mỗi lần chạy chính thức ghi lại cách reset đã dùng (đ�
 2. Load: `plan`, `review`, `run`. Skill được sửa trong lúc làm Load (mục 7).
 3. Stress: `plan` (từ plan Load đã review), `review`, `run`.
 4. Spike: `plan`, `review`, `run`.
-5. Soak (D1).
+5. Soak: Chạy plan Load đã review bằng `-J` (D1).
 6. `analyze`, `verify` (Task 2).
 7. `bugs` (gom từ mọi bước).
 8. Task 3, hardware report, video, báo cáo: Phiên điều phối cùng sinh viên.
@@ -125,6 +125,6 @@ Theo mục 7.4 README repo nhóm: Tiêu đề `[MSSV][FR-xx][API][Load|Stress|Sp
 
 | Mã | Quyết định | Chốt ở |
 |---|---|---|
-| D1 | Soak có thành plan thứ tư `23120061_Soak_YYYYMMDD.jmx` không, hay chạy plan Load lâu hơn | `workload` |
+| D1 | Soak có thành plan thứ tư `23120061_Soak_YYYYMMDD.jmx` không, hay chạy plan Load lâu hơn | Đã chốt ở `workload` (30/11/2026): Chạy plan Load lâu hơn bằng `-J`, không có plan thứ tư (`design/01_workload.md` mục 5) |
 | D2 | Lần chạy chính thức chạy GUI hay non-GUI; video quay cửa sổ nào cùng Task Manager | `run` của Load |
 | D3 | Bước `analyze` có cho AI đọc mã backend không | `analyze` |
