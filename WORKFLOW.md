@@ -111,7 +111,7 @@ Theo mục 7.4 README repo nhóm: Tiêu đề `[MSSV][FR-xx][API][Load|Stress|Sp
 
 ## 7. Agent Skill
 
-- Nguồn chính: `skills/performance-testing/`. Bản để phiên mới nạp: `D:\Dang\Test\.claude\skills\performance-testing\`. Sau mỗi lần sửa: Chép sang và kiểm bằng `diff -r`.
+- Nguồn chính: `skills/performance-testing/`. Bản để phiên mới nạp: `HW05/.claude/skills/performance-testing/` (Claude Code chỉ nạp skill trong `.claude/skills/` của thư mục mở phiên, không tìm ở thư mục cha; `.claude/` bị chặn bằng `.git/info/exclude` nên không lên repo). Sau mỗi lần sửa: Chép sang và kiểm bằng `diff -r`.
 - Thứ tự: Dùng skill làm Task 1 Load của W3 và sửa skill theo những gì gặp; dùng tiếp cho Stress, Spike; rồi quay video dùng skill trọn nhóm auth-heavy của W3 (`POST /api/register`, `POST /api/login`, `GET /api/users/me`) ở `demo/auth-heavy/`.
 - Sửa skill trong lúc làm bài: Sinh viên chuyển ý kiến cho phiên điều phối; phiên điều phối sửa skill, ghi vào `references/lessons.md` mục "Rút từ lần làm thật" nếu là bài học, đồng bộ. Phiên làm bài đọc lại file skill vừa sửa trước khi làm tiếp (nội dung đã nạp không tự cập nhật).
 
