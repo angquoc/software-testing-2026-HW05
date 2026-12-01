@@ -6,7 +6,7 @@ PDF nằm cạnh file MD, cùng tên. Ảnh trong MD dùng đường dẫn tươ
 Chạy:  python tools/md_to_pdf.py                 (mọi file MD nộp bài)
        python tools/md_to_pdf.py report.md README.md   (chỉ các file chỉ định)
 Bỏ qua: CHECKLIST.md, _NOTES.md (không nộp), thư mục .git, forms/ (PDF của form xuất từ Word),
-      results/ (HTML report của JMeter), HW05_chon_workflow/ (file của nhóm), HW05_submit/.
+      mọi thư mục results/ (HTML report của JMeter), HW05_chon_workflow/ (file của nhóm), HW05_submit/, _drafts/.
 """
 import glob
 import html
@@ -106,10 +106,12 @@ def targets(args):
     if args:
         return [os.path.join(HW, a) for a in args]
     # forms/*.md là bản chữ của file Word; PDF của form xuất từ Word (có ảnh chữ ký), không xuất từ .md
-    # results/: HTML report của JMeter; HW05_chon_workflow/: File của nhóm; HW05_submit/: Bản đóng gói
-    skip_dirs = [os.path.join(HW, d) + os.sep for d in ("forms", "results", "HW05_chon_workflow", "HW05_submit")]
+    # HW05_chon_workflow/: File của nhóm; HW05_submit/: Bản đóng gói; _drafts/: Nháp, không nộp
+    skip_dirs = [os.path.join(HW, d) + os.sep for d in ("forms", "HW05_chon_workflow", "HW05_submit", "_drafts")]
+    # Mọi thư mục results/ (cả demo/auth-heavy/results/) chứa HTML report của JMeter, có README.md của thư viện
     files = [f for f in glob.glob(os.path.join(HW, "**", "*.md"), recursive=True)
              if os.path.basename(f) not in SKIP and os.sep + ".git" + os.sep not in f
+             and os.sep + "results" + os.sep not in f
              and not any(f.startswith(d) for d in skip_dirs)]
     return sorted(files)
 
