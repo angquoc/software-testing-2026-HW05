@@ -60,7 +60,7 @@ Bug / performance issue: Cập nhật sau khi chạy.
 | Nội dung | Link |
 |---|---|
 | Task 1: Chạy Load, Stress, Spike cùng resource monitor | https://youtu.be/7GAUesWjteo |
-| Agent Skill | |
+| Agent Skill | https://youtu.be/5yI5K0j8Lkg |
 
 ## Self-Assessment
 
