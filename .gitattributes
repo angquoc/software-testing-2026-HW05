@@ -1,1 +1,2 @@
 data/*.csv text eol=lf
+demo/auth-heavy/data/*.csv text eol=lf
