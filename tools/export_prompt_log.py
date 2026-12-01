@@ -28,6 +28,8 @@ VN_TZ = timezone(timedelta(hours=7))
 SESSIONS = [
     "bcc9276a-f1bc-40dd-b257-c8ef5de3993f",  # 28/11/2026: đọc đề, file phân công nhóm, dựng khung HW05 (phiên điều phối)
     "d7d13177-1bbc-4447-bd69-ac63deaa7cb8",  # 30/11/2026: dùng skill performance-testing làm Task 1 W3 (phiên làm bài)
+    "97036731-dbc9-4a1a-a4e8-e0c2445f36aa",  # 01/12/2026: mở Task 2 lần đầu, dừng sau 2 phút
+    "e7329821-c0d1-42ff-badc-6a4c69982bf0",  # 01/12/2026: dùng skill performance-testing làm Soak và Task 2 (phiên làm bài)
 ]
 
 # Ghi chú của sinh viên cho từng phiên (8 ký tự đầu của session id), hiển thị dưới tiêu đề mỗi mục
