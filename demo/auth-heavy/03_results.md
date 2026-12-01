@@ -2,7 +2,7 @@
 
 ## DemoAuth
 
-Trạng thái: Nháp, chờ sinh viên chốt. Số liệu do AI tóm tắt bằng script (2026-12-01 16:09).
+Trạng thái: Sinh viên đã chốt (01/12/2026). Số liệu do AI tóm tắt bằng script (2026-12-01 16:09).
 
 - Plan: `demo/auth-heavy/test-plans/23120061_DemoAuth_20261201.jmx` (bản AI giữ nguyên sau review, commit `4155a19`), tham số mặc định: 100 thread, ramp-up 60 giây, `duration` 240 giây
 - Chạy: 2026-12-01, mẫu đầu 16:01:06, mẫu cuối kết thúc 16:05:06 (240,0 giây); người chạy: 23120061; non-GUI (D2)
