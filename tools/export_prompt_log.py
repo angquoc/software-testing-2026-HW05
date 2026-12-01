@@ -30,6 +30,9 @@ SESSIONS = [
     "d7d13177-1bbc-4447-bd69-ac63deaa7cb8",  # 30/11/2026: dùng skill performance-testing làm Task 1 W3 (phiên làm bài)
     "97036731-dbc9-4a1a-a4e8-e0c2445f36aa",  # 01/12/2026: mở Task 2 lần đầu, dừng sau 2 phút
     "e7329821-c0d1-42ff-badc-6a4c69982bf0",  # 01/12/2026: dùng skill performance-testing làm Soak và Task 2 (phiên làm bài)
+    "100db8e8-7b76-47d0-94b9-5897065fb581",  # 01/12/2026: mở Task 3 bằng skill, dừng sau 2 phút (Task 3 làm ở phiên điều phối)
+    "1ec66453-674d-494c-860e-08888a984115",  # 01/12/2026: ghép giọng thu âm vào video Task 1 (ffmpeg, faster-whisper)
+    "3a46db2a-0521-45a7-a3ef-007ebfa1a8df",  # 01/12/2026: quay video demo skill trên nhóm auth-heavy (demo/auth-heavy/)
 ]
 
 # Ghi chú của sinh viên cho từng phiên (8 ký tự đầu của session id), hiển thị dưới tiêu đề mỗi mục
