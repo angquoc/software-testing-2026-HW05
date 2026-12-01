@@ -371,16 +371,125 @@ Lệnh: `python skills/performance-testing/scripts/monitor_process.py --summary 
 - So với Stress: Bậc 2000 thread của Stress (tăng dần, ramp-up 30 giây) chỉ có 173 lỗi "Connection reset". Cùng 2000 thread nhưng dồn trong 10 giây thì có hơn 31.000 lỗi từ chối kết nối.
 - Hồi phục: Lỗi hết 1,2 giây sau khi nhóm đỉnh dừng; từ giây 280 nhóm nền có p95 9 ms (trước đỉnh 5 ms), từ giây 450 về 4 ms. Theo từng label của nhóm nền, p95 sau đỉnh (giây 280 đến 450) không cao hơn trước đỉnh (ví dụ `POST /api/checkout` 11 ms so với 18,5 ms); p95 tổng tăng từ 5 lên 8 đến 9 ms là do phân bố pha trộn giữa các label. Tiêu chí 1,2 lần p95 trước đỉnh (6 ms) là con số AI đề xuất (CH-workload-06); ở mức vài mili giây, tiêu chí này rất chặt.
 
+## Soak
+
+Trạng thái: Sinh viên đã chốt (01/12/2026). Số liệu do AI tóm tắt bằng script.
+
+- Plan: `test-plans/23120061_Load_20261130.jmx` (commit `9c0ed1e`, D1), chạy với `-Jthreads=960 -Jrampup=120 -Jduration=720` (`jmeter.log` ghi đủ ba thuộc tính): Ramp-up 120 giây, giữ 600 giây (10 phút)
+- Thời lượng giữ: 10 phút theo checklist của AI, áp quy tắc "trên khoảng 900 thread thì giữ 10 phút" ở `01_workload.md` mục 5 mà không tính lại với cỡ `.jtl` đo thật. Tính lại (mục Ngưỡng endurance bên dưới) thì giữ 15 phút vẫn dưới 100 MB. 10 phút vẫn nằm trong khoảng 10 đến 15 phút đề yêu cầu
+- Chạy: 2026-12-01, mẫu đầu 10:03:23, mẫu cuối kết thúc 10:15:24 (720,3 giây); người chạy: 23120061; non-GUI; không quay video (`WORKFLOW.md` mục 1.3 chỉ bắt buộc cho Load, Stress, Spike)
+- Reset trước khi chạy: Bật lại backend `node server.js` lúc 10:03:08 (DB seed lại)
+- Bằng chứng: `results/Soak/23120061_Load_20261130.jtl` (315.609 dòng, 42,7 MB), `html/`, `jmeter.log`, `monitor.csv`, `soak_min03_960.png`, `soak_min07_960.png`, `soak_min11_960.png` (JMeter cùng Task Manager ở mốc 3:36, 7:06, 11:36), `soak_aggregate_report.png`. Bốn ảnh do sinh viên chụp, AI đổi tên theo yêu cầu (tên cũ dạng `Screenshot 2026-12-01 100720.png`), MD5 không đổi
+- Dữ liệu dùng: 35.557 dòng `users.csv`; `jmeter.log` không có ERROR, "End of file" hay `OutOfMemoryError`
+
+### Số liệu
+
+Lệnh: `python -I skills/performance-testing/scripts/summarize_jtl.py results/Soak/23120061_Load_20261130.jtl --compare-stats results/Soak/html/statistics.json --timeline 60`
+
+Đối chiếu `statistics.json`: Số mẫu, số lỗi, Avg khớp; p90, p95, p99 lệch ở mọi label vì mọi label có trên 20.000 mẫu (cùng nguyên nhân như Stress). Số dưới đây tính trên mọi mẫu.
+
+Cả lần chạy:
+
+| Label | Mẫu | Lỗi | Error % | Avg | Min | p50 | p90 | p95 | p99 | Max | RPS |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| POST /api/register | 35557 | 0 | 0.00 | 10.6 | 1 | 6.0 | 24.0 | 34.0 | 64.0 | 150 | 49.38 |
+| POST /api/login | 35461 | 0 | 0.00 | 8.4 | 0 | 3.0 | 22.0 | 33.0 | 68.0 | 160 | 49.39 |
+| GET /api/users/me | 35461 | 0 | 0.00 | 6.6 | 0 | 1.0 | 20.0 | 30.0 | 60.0 | 154 | 49.39 |
+| GET /api/products/:id | 70327 | 0 | 0.00 | 7.3 | 0 | 2.0 | 21.0 | 31.0 | 63.0 | 150 | 98.37 |
+| POST /api/cart | 34898 | 0 | 0.00 | 2.4 | 0 | 1.0 | 7.0 | 12.0 | 26.0 | 82 | 49.28 |
+| POST /api/checkout | 34711 | 0 | 0.00 | 12.5 | 1 | 8.0 | 27.0 | 38.0 | 73.0 | 156 | 49.19 |
+| GET /api/orders/:id | 34597 | 0 | 0.00 | 7.5 | 0 | 2.0 | 21.0 | 31.0 | 65.0 | 142 | 49.10 |
+| Tổng | 281012 | 0 | 0.00 | 7.8 | 0 | 3.0 | 21.0 | 31.0 | 62.0 | 160 | 390.25 |
+
+| Label | Mẫu | Lỗi | Error % | Avg | Min | p50 | p90 | p95 | p99 | Max | RPS |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| TX W3 customer journey | 34597 | 0 | 0.00 | 61.7 | 4 | 54.0 | 123.0 | 149.0 | 213.0 | 379 | 48.92 |
+
+Dòng TOTAL trong `soak_aggregate_report.png` (315.609 mẫu) cộng cả 34.597 dòng TX, như ở Load.
+
+5 phút đầu và 5 phút cuối của pha giữ: Lọc dòng có `timeStamp` trong giây 120 đến 420 và 420 đến 720 ra bản sao ngoài `results/`, chạy `summarize_jtl.py <bản sao> --timeline 0`.
+
+| Label | p95 5 phút đầu (ms) | p95 5 phút cuối (ms) | Thay đổi |
+|---|---|---|---|
+| POST /api/register | 34.0 | 37.0 | +8,8% |
+| POST /api/login | 32.0 | 36.0 | +12,5% |
+| GET /api/users/me | 29.0 | 33.0 | +13,8% |
+| GET /api/products/:id | 30.0 | 35.0 | +16,7% |
+| POST /api/cart | 12.0 | 13.0 | +8,3% |
+| POST /api/checkout | 38.0 | 40.0 | +5,3% |
+| GET /api/orders/:id | 30.0 | 34.0 | +13,3% |
+| Tổng | 30.0 | 34.0 | +13,3% |
+
+Tổng của hai nửa: 127.547 và 127.404 mẫu, 0 lỗi cả hai, RPS 425,15 và 424,68; p50 2 và 6 ms; Avg 7,5 và 9,5 ms. Cả pha giữ (giây 120 đến 720): 254.951 mẫu, 0 lỗi, 424,92 RPS, p95 Tổng 32 ms, p95 cao nhất 39 ms (`POST /api/checkout`).
+
+Theo thời gian (lệnh đầu tiên, khoảng 60 giây):
+
+| Label | Thread | Mẫu | Error % | Avg | p95 | Max | RPS |
+|---|---|---|---|---|---|---|---|
+| 0s | 483 | 6699 | 0.00 | 1.5 | 4.0 | 150 | 111.65 |
+| 60s | 960 | 19397 | 0.00 | 1.5 | 4.0 | 78 | 323.28 |
+| 120s | 960 | 25570 | 0.00 | 4.8 | 23.0 | 135 | 426.17 |
+| 180s | 960 | 25320 | 0.00 | 11.1 | 41.0 | 145 | 422.00 |
+| 240s | 960 | 25453 | 0.00 | 5.3 | 24.0 | 113 | 424.22 |
+| 300s | 960 | 25701 | 0.00 | 5.7 | 24.0 | 125 | 428.35 |
+| 360s | 960 | 25489 | 0.00 | 10.5 | 38.0 | 160 | 424.82 |
+| 420s | 960 | 25418 | 0.00 | 8.2 | 29.0 | 111 | 423.63 |
+| 480s | 960 | 25573 | 0.00 | 5.8 | 22.0 | 156 | 426.22 |
+| 540s | 960 | 25507 | 0.00 | 10.1 | 32.0 | 135 | 425.12 |
+| 600s | 960 | 25435 | 0.00 | 11.9 | 41.0 | 153 | 423.92 |
+| 660s | 960 | 25436 | 0.00 | 11.3 | 39.0 | 147 | 423.93 |
+| 720s | 11 | 14 | 0.00 | 3.0 | 8.0 | 8 | 0.23 |
+
+### So với ngưỡng
+
+Ngưỡng ở `01_workload.md` mục 6 (Soak).
+
+| Tiêu chí | Ngưỡng | Thực tế | Kết luận |
+|---|---|---|---|
+| p95 mỗi label | ≤ 800 ms | Cao nhất 39 ms trong pha giữ | Đạt |
+| Error % | ≤ 1% | 0% (0 trên 281.012) | Đạt |
+| p95 5 phút cuối so với 5 phút đầu | Không cao hơn quá 20% | Tổng +13,3%; label tăng nhiều nhất +16,7% (`GET /api/products/:id`) | Đạt |
+| RAM lớn nhất, xu hướng | Báo số | Private cao nhất 219,6 MB; xu hướng +0,73 MB/phút trong pha giữ (mục Tài nguyên) | Báo số |
+
+### Tài nguyên
+
+Lệnh: `python skills/performance-testing/scripts/monitor_process.py --summary results/Soak/monitor.csv`
+
+```
+- 167 lần đo, từ 2026-12-01T10:03:21 đến 2026-12-01T10:17:12 (836 giây)
+- CPU (% toàn máy): Trung bình 1.1, cao nhất 2.2
+- Working set (MB): Đầu 49.1, cuối 67.1, cao nhất 180.8
+- Private (MB): Đầu 60.5, cuối 81.6, cao nhất 219.6
+- Xu hướng Private: Trung bình 10% đầu 102.3 MB, 10% cuối 147.3 MB, chênh +45.0 MB trong 13.8 phút (+3.25 MB/phút)
+```
+
+Dòng "Xu hướng Private" của script so 10% đầu (gồm cả lúc chưa có tải) với 10% cuối, nên không dùng làm xu hướng của pha giữ. Đọc từng dòng `monitor.csv` (PID 33368, khớp `node` trong ảnh), 120 lần đo trong pha giữ (giây 120 đến 720):
+
+- Private dao động răng cưa từ 91,8 đến 219,6 MB: Khoảng 148 MB (giây 184 đến 304), lên 218 MB (giây 364 đến 424), rơi về 118 MB (giây 484), lên lại khoảng 157 MB (giây 604 đến 724).
+- Hồi quy tuyến tính trên pha giữ: Private +0,73 MB/phút, Working set +0,54 MB/phút. Trung bình 5 phút cuối thấp hơn 5 phút đầu (Private 141,8 so với 163,9 MB; Working set 118,5 so với 135,4 MB).
+- CPU của `node.exe` một lõi: Trung bình 22,9% (5 phút đầu) và 29,9% (5 phút cuối), cao nhất 43,8%. CPU toàn máy trung bình 4,2% và 4,6%.
+- Ảnh Task Manager: `node` 93,6 MB (mốc 3:36), 47,3 MB (7:06), 98,4 MB (11:36).
+
+### Nhận xét
+
+- Ở 960 thread, hệ thống giữ khoảng 425 RPS suốt 10 phút, 0 lỗi, p95 Tổng 30 đến 34 ms. Mức này nằm dưới điểm gãy của Stress (1600 thread) và dưới bậc còn đạt (1200 thread, 524 RPS).
+- Có dấu hiệu chậm dần nhẹ. Giữa hai nửa pha giữ, p50 Tổng tăng từ 2 lên 6 ms, Avg từ 7,5 lên 9,5 ms, CPU của `node.exe` từ 22,9% lên 29,9% một lõi, trong khi RPS không đổi. Mức tăng p95 (+13,3%) vẫn dưới ngưỡng 20%. Giả thuyết: Bảng `users` không có index lớn thêm khoảng 35.000 dòng trong lần chạy, nên mỗi lần đăng nhập quét lâu hơn (`01_workload.md` mục 2 đặc điểm 2); chưa có bằng chứng đo riêng, để Task 2 xét.
+- RAM không tăng đều trong 10 phút: Dao động răng cưa, nửa sau thấp hơn nửa trước. Giả thuyết: Heap của V8 nới ra rồi thu gom rác. Giỏ hàng trong RAM (đặc điểm 6) có tích lũy nhưng chưa thấy được trong 10 phút ở cỡ dữ liệu này.
+
 ## Ngưỡng endurance
 
-Từ Stress (Soak chưa chạy):
+Từ Stress và Soak:
 
 | Chỉ số | Giá trị | Lấy từ |
 |---|---|---|
-| RPS ổn định tối đa | 524,86 RPS | Stress bậc 3 (1200 thread), giây 270 đến 360: 47.237 mẫu / 90 giây |
+| RPS ổn định tối đa (ngắn hạn) | 524,86 RPS | Stress bậc 3 (1200 thread), giây 270 đến 360: 47.237 mẫu / 90 giây |
 | p95 tại mức đó | 125 ms (Tổng), cao nhất 135 ms (`POST /api/checkout`) | Như trên |
 | Error % tại mức đó | 0% | Như trên |
-| Trần bộ nhớ (Private MB) | 240,6 MB | `results/Stress/monitor.csv`, bậc 5 |
-| Xu hướng bộ nhớ khi soak | Chưa có | Soak |
+| RPS giữ được lâu (Soak) | 424,92 RPS trong 10 phút, 960 thread | Soak, giây 120 đến 720, `summarize_jtl.py` trên bản lọc |
+| p95 khi giữ lâu | 32 ms (Tổng), cao nhất 39 ms; 5 phút cuối 34 ms | Như trên |
+| Error % khi giữ lâu | 0% | Như trên |
+| Điểm gãy | 1600 thread, khoảng 560 RPS, p95 Tổng 1850 ms | Stress bậc 4 |
+| Trần bộ nhớ (Private MB) | 240,6 MB (Stress bậc 5); 219,6 MB (Soak) | `results/Stress/monitor.csv`, `results/Soak/monitor.csv` |
+| Xu hướng bộ nhớ khi soak | +0,73 MB/phút (hồi quy tuyến tính trên pha giữ, dao động 91,8 đến 219,6 MB) | `results/Soak/monitor.csv` |
 
-Mức Soak theo CH-workload-07a: 80% của 1200 = 960 thread. Mức khoảng 900 thread ở `01_workload.md` mục 5 tính theo 250 byte mỗi dòng `.jtl`; thực đo ở Load và Stress khoảng 139 byte mỗi dòng (Stress: 41.436.503 byte / 298.938 dòng). Với 960 thread giữ 15 phút (`duration` 1020): Khoảng 960 × 960 giây × 0,443 ≈ 408.000 request, cộng 1/8 dòng TX ≈ 459.000 dòng, khoảng 64 MB, dưới 100 MB; khoảng 51.000 tài khoản, dưới 200.000 dòng `users.csv`. Vậy giữ đủ 15 phút được; chốt ở bước chạy Soak.
+Mức Soak theo CH-workload-07a: 80% của 1200 = 960 thread. Mức khoảng 900 thread ở `01_workload.md` mục 5 tính theo 250 byte mỗi dòng `.jtl`; thực đo ở Load và Stress khoảng 139 byte mỗi dòng (Stress: 41.436.503 byte / 298.938 dòng). Với 960 thread giữ 15 phút (`duration` 1020): Khoảng 960 × 960 giây × 0,443 ≈ 408.000 request, cộng 1/8 dòng TX ≈ 459.000 dòng, khoảng 64 MB, dưới 100 MB; khoảng 51.000 tài khoản, dưới 200.000 dòng `users.csv`. Vậy giữ đủ 15 phút được; chốt ở bước chạy Soak. Lần chạy Soak thực tế giữ 10 phút (`duration` 720), xem mục Soak: Cỡ `.jtl` đo được 42,7 MB.
