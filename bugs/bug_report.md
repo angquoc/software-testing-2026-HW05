@@ -4,7 +4,7 @@ Trạng thái: AI soạn (bước `bugs` của skill), sinh viên duyệt cả 2
 
 Repo Issues: https://github.com/angquoc/software-testing-2026-HW02-group/issues
 
-Nguồn: `design/02_review.md`, `design/03_results.md` (Load, Stress, Spike, Soak, bản đã chốt); `WORKFLOW.md` mục 6; README repo nhóm mục 7.4 (tiêu đề, label, thang severity). `design/04_analysis.md` (Task 2) chưa có nên chưa gom.
+Nguồn: `design/02_review.md`, `design/03_results.md` (Load, Stress, Spike, Soak, bản đã chốt); `WORKFLOW.md` mục 6; README repo nhóm mục 7.4 (tiêu đề, label, thang severity). `analysis/04_analysis.md` (Task 2) có sau khi đăng issue; phát hiện S-80 (một phần cơn từ chối kết nối do kết nối của JMeter hết hạn TTL 60 giây cùng lúc) bổ sung bằng bình luận vào [#120](https://github.com/angquoc/software-testing-2026-HW02-group/issues/120#issuecomment-7300783250) (`issue_drafts/03_comment_120_ttl.md`), severity giữ `medium`.
 
 Issue đã có trên repo nhóm, kiểm ngày 2026-12-01 10:56 bằng `gh issue list --state all --label "hw: HW05"` và tìm theo từ khóa (`refused`, `Connection reset`, `spike`, `stress`, `p95`, `latency`, `performance`, `timeout`, `index`): Chỉ có #119 ([23120046][FR-03][API][Soak], chậm dần trên đường ghi SQLite, severity low). Chưa có issue nào về từ chối kết nối dưới tải.
 
