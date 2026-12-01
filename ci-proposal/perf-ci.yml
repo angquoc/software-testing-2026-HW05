@@ -1,0 +1,89 @@
+# Mẫu GitHub Actions cho mô hình ở ci_proposal.md. Chưa bật: Muốn chạy thì chép vào .github/workflows/ của repo bài
+# và đăng ký self-hosted runner có nhãn `perf` trên máy LAPTOP-HH13KAN9.
+# eshop-sut là repo của người khác (ttbhanh/eshop-sut), không gắn webhook được, nên workflow tự hỏi commit mới.
+name: perf-ci
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"   # Hỏi commit mới của eshop-sut
+    - cron: "0 19 * * *"     # Nightly, 02:00 giờ Việt Nam: Chạy tầng 2 dù không có commit
+  workflow_dispatch:
+    inputs:
+      tier:
+        description: "Ép tầng (1, 2, 3); để trống thì decide.py quyết"
+        required: false
+
+concurrency:
+  group: perf-runner          # Một máy đo, các lần chạy xếp hàng, không chạy chồng
+  cancel-in-progress: false
+
+jobs:
+  perf:
+    runs-on: [self-hosted, windows, perf]
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      SUT: eshop-sut
+      STATE_BRANCH: perf-state  # Lưu SHA đã kiểm và .jtl baseline
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lấy commit mới của eshop-sut và quyết định tầng
+        id: decide
+        run: |
+          git clone --quiet https://github.com/ttbhanh/eshop-sut.git $env:SUT
+          git fetch --quiet origin $env:STATE_BRANCH
+          $last = git show "origin/$($env:STATE_BRANCH):last_sha.txt"
+          $head = git -C $env:SUT rev-parse --short HEAD
+          $nightly = "${{ github.event.schedule }}" -eq "0 19 * * *"
+          if ("${{ inputs.tier }}") { $tier = [int]"${{ inputs.tier }}" }
+          elseif ($head -eq $last -and -not $nightly) { $tier = 0 }
+          else {
+            python -I ci-proposal/decide.py --repo $env:SUT --base $last --head $head
+            $tier = @{0 = 0; 10 = 1; 20 = 2}[$LASTEXITCODE]
+            if ($nightly) { $tier = [Math]::Max($tier, 2) }
+          }
+          "tier=$tier" >> $env:GITHUB_OUTPUT
+          "head=$head" >> $env:GITHUB_OUTPUT
+
+      - name: Chạy và kiểm tầng 1 (smoke) và tầng 2 (960 thread)
+        if: steps.decide.outputs.tier != '0' && steps.decide.outputs.tier != '3'
+        run: |
+          # Bước này chưa viết thành script (ci_proposal.md mục 4.3). Với mỗi cấu hình của tầng:
+          #   1. Bật lại backend ở $env:SUT/backend (DB seed lại), đợi GET /api/products trả 200.
+          #   2. jmeter -n -t test-plans/23120061_Load_20261130.jmx -Jthreads=.. -Jrampup=.. -Jduration=.. -l run.jtl
+          #   3. python -I ci-proposal/p95_gate.py --current run.jtl@<pha giữ> --baseline <5 .jtl gần nhất của cấu hình này>
+          #   4. Mã 1 (REGRESS): Làm lại bước 1 tới 3 một lần; vẫn 1 thì coi như hồi quy thật.
+          #   Bước thất bại khi gặp mã 2 hoặc mã 1 đã xác nhận.
+          throw "Chưa viết: Xem ci_proposal.md mục 4.3"
+
+      - name: Tầng 3 (chạy tay trước khi phát hành) cần người xem
+        if: steps.decide.outputs.tier == '3'
+        run: echo "Chạy đủ Stress, Spike, Soak theo test-plans/, sinh viên đọc kết quả; không tự chặn"
+
+      - name: Lưu kết quả
+        if: always() && steps.decide.outputs.tier != '0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-${{ steps.decide.outputs.head }}
+          path: |
+            ci-out/**/*.jtl
+            ci-out/**/gate.md
+            ci-out/**/monitor.csv
+
+      - name: Báo hồi quy
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh issue create --title "[perf-ci] p95 hồi quy ở eshop-sut ${{ steps.decide.outputs.head }}" `
+            --body-file ci-out/gate.md --label "kind: performance"
+
+      - name: Cập nhật baseline và SHA đã kiểm
+        if: success()
+        run: |
+          # Chưa viết thành script: Ghi SHA vào last_sha.txt trên nhánh perf-state, thêm .jtl vừa qua vào baseline
+          # của cấu hình đó, giữ 5 lần gần nhất. Chỉ lần chạy PASS mới vào baseline, để hồi quy không tự thành chuẩn mới.
+          throw "Chưa viết: Xem ci_proposal.md mục 4.3"

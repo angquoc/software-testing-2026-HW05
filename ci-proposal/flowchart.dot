@@ -1,0 +1,42 @@
+// Flow chart của mô hình Continuous Performance Testing (ci_proposal.md).
+// Vẽ lại: dot -Tpng -Gdpi=150 flowchart.dot -o flowchart.png
+digraph perf_ci {
+  graph [rankdir=TB, fontname="Segoe UI", nodesep=0.35, ranksep=0.4, bgcolor="white"];
+  node  [fontname="Segoe UI", fontsize=11, shape=box, style="rounded,filled", fillcolor="#f3f4f6", color="#6b7280"];
+  edge  [fontname="Segoe UI", fontsize=10, color="#4b5563"];
+
+  trig    [label="Kích hoạt\n• Mỗi 15 phút: Hỏi commit mới của eshop-sut\n• Nightly 02:00\n• Chạy tay (trước phát hành)", fillcolor="#dbeafe"];
+  newc    [label="Có commit mới\nhoặc là nightly / chạy tay?", shape=diamond, style=filled, fillcolor="#fef3c7"];
+  idle    [label="Không làm gì", fillcolor="#e5e7eb"];
+  decide  [label="decide.py\nĐọc git diff, xếp từng thay đổi theo file và route của W3"];
+  tier    [label="Tầng?", shape=diamond, style=filled, fillcolor="#fef3c7"];
+  t0      [label="Tầng 0: Bỏ qua\n(frontend, tài liệu, route ngoài W3)\nGhi lý do; nightly vẫn chạy", fillcolor="#e5e7eb"];
+  t1      [label="Tầng 1: Smoke\nPlan Load, 100 thread, khoảng 7 phút"];
+  t2      [label="Tầng 2: Smoke + 960 thread\n(DB, cấu hình server, thư viện,\nroute W3 có câu lệnh DB), khoảng 15 phút"];
+  t3      [label="Tầng 3: Stress, Spike, Soak\nkhoảng 40 phút; người đọc kết quả", fillcolor="#ede9fe"];
+  run     [label="Bật lại backend (DB seed lại)\nJMeter non-GUI, ghi .jtl"];
+  gate    [label="p95_gate.py\nSo p95 từng label với trung vị 5 lần PASS gần nhất", fillcolor="#dbeafe"];
+  res     [label="Kết quả?", shape=diamond, style=filled, fillcolor="#fef3c7"];
+  pass    [label="PASS\nThêm .jtl vào baseline (giữ 5)\nGhi SHA đã kiểm", fillcolor="#dcfce7", color="#16a34a"];
+  rerun   [label="Chạy lại một lần\n(cùng commit, cùng cấu hình)"];
+  again   [label="Lần chạy lại?", shape=diamond, style=filled, fillcolor="#fef3c7"];
+  noise   [label="Coi là nhiễu\nGhi log, không chặn\nKhông đưa vào baseline", fillcolor="#e5e7eb"];
+  block   [label="Chặn: Mở issue kèm bảng gate,\n.jtl, monitor.csv", fillcolor="#fee2e2", color="#dc2626"];
+
+  trig -> newc;
+  newc -> idle   [label="không"];
+  newc -> decide [label="có"];
+  decide -> tier;
+  tier -> t0 [label="0"];
+  tier -> t1 [label="1"];
+  tier -> t2 [label="2"];
+  tier -> t3 [label="chạy tay"];
+  t1 -> run; t2 -> run;
+  run -> gate -> res;
+  res -> pass  [label="PASS"];
+  res -> rerun [label="REGRESS\n(p95 > ngưỡng 3 vế)"];
+  res -> block [label="FAIL\n(lỗi kết nối, error > 0,1%,\np95 > SLO)"];
+  rerun -> again;
+  again -> noise [label="PASS"];
+  again -> block [label="vẫn REGRESS\nhoặc FAIL"];
+}
