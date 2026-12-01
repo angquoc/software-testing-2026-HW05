@@ -128,4 +128,4 @@ Theo mục 7.4 README repo nhóm: Tiêu đề `[MSSV][FR-xx][API][Load|Stress|Sp
 |---|---|---|
 | D1 | Soak có thành plan thứ tư `23120061_Soak_YYYYMMDD.jmx` không, hay chạy plan Load lâu hơn | Đã chốt ở `workload` (30/11/2026): Chạy plan Load lâu hơn bằng `-J`, không có plan thứ tư (`design/01_workload.md` mục 5) |
 | D2 | Lần chạy chính thức chạy GUI hay non-GUI; video quay cửa sổ nào cùng Task Manager | Đã chốt trước `run` của Load (30/11/2026): Cả ba kịch bản chạy non-GUI. Video quay terminal JMeter (dòng `summary` mỗi 30 giây) cùng Task Manager; sau mỗi lần chạy quay thêm HTML report và plan mở trong GUI có `.jtl` nạp vào listener của plan đó (cũng là ảnh listener) |
-| D3 | Bước `analyze` có cho AI đọc mã backend không | `analyze` |
+| D3 | Bước `analyze` có cho AI đọc mã backend không | Đã chốt ở `analyze` (01/12/2026): Cho đọc mã backend (`eshop-sut/backend`) để đối chiếu nguyên nhân và đề xuất tối ưu với mã thật |
